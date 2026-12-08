@@ -1,10 +1,18 @@
 # Gemini
 
-**Status: partly live-validated.** On 2026-12-08 the [live validation harness](live-validation.md) ran the safe tier
-against Gemini with `gemini-3.5-flash-lite` (8 provider requests, $0.000107): basic and sequential requests, provider
-errors, timeouts, client disconnects and local refusals passed, with charges and usage re-computing exactly. The
-streaming check met a provider 503 on that run and still needs a clean pass; the reasoning and stress tiers have not
-been run live. The other behaviours below are tested against the built-in mock provider only.
+**Status: live-validated on `gemini-3.5-flash-lite`.** On 2026-12-08 the [live validation harness](live-validation.md)
+ran every tier against Gemini (13 provider requests, $0.000488 at paid-tier prices, on a free-tier key): all 7 safe
+checks passed (including streaming), the stress check let exactly two of four concurrent requests through a budget
+that fits two, and 11 of 11 charges and usages re-computed exactly. Reasoning findings:
+
+| Check | Result |
+| --- | --- |
+| `max_tokens=64`, no effort | 0 hidden reasoning tokens (model thinks minimally by default) |
+| `reasoning_effort=low` | 57 hidden tokens, within the documented 1,024 |
+| `reasoning_effort=none` | 57 hidden tokens: reasoning is **not** switched off on 3.x, as Google documents |
+
+Charges were not matched against an invoice: the key is on the free tier, so Google billed $0. Other models and the
+behaviours below that the harness does not exercise are tested against the built-in mock provider only.
 
 **New keys:** Google returned 404 for `gemini-2.5-flash-lite` on chat completions for a key created in December 2026,
 although the model is listed. Use `--model gemini-3.5-flash-lite --max-usd 0.20`: newer models have no documented

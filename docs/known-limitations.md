@@ -4,10 +4,10 @@ What this release does not do, or does only partly. Read this before relying on 
 
 ## Validation
 
-- **Partly live-validated.** The safe tier of the Gemini harness has run against the real service once
-  (2026-12-08, `gemini-3.5-flash-lite`, see [gemini.md](gemini.md)); streaming still needs a clean live pass, and
-  reasoning-token behaviour and concurrency are untested live. Every other test, benchmark and acceptance result is
-  from the built-in mock provider (`MOCK_PROVIDER`). Charges have not yet been matched against Google's invoice.
+- **Live-validated on one model.** Every tier of the Gemini harness passed against the real service on 2026-12-08
+  with `gemini-3.5-flash-lite` except the `reasoning_effort=none` probe, which confirmed 3.x models keep reasoning on
+  (see [gemini.md](gemini.md)). Other models, and every other test, benchmark and acceptance result, use the built-in
+  mock provider (`MOCK_PROVIDER`). Charges have not been matched against a Google invoice (free-tier key).
 - **Benchmarks are synthetic.** Workload families are modelled on documented incident patterns, not recorded customer
   traffic. Detection rates, prevented spend and overhead are properties of these workloads on one machine.
 - **Digital Twin accuracy is unknown.** On benchmark runs the twin predicts from a task label while the generator
