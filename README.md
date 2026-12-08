@@ -59,7 +59,8 @@ ran with real requests and every charge re-computed exactly. See [docs/gemini.md
 test showed no overspend under 200 simultaneous requests ([report](docs/reports/load-test-2026-12-08.md)). No
 formal security audit has been done. See [docs/AUDIT.md](docs/AUDIT.md) for the capability matrix.
 
-**Running it in production:** [docs/production.md](docs/production.md) covers an empty server to a live gateway:
+**Evaluating it for a team or company:** [docs/enterprise.md](docs/enterprise.md) has a two-week pilot plan and
+security questionnaire answers. **Running it in production:** [docs/production.md](docs/production.md) covers an empty server to a live gateway:
 HTTPS, backups, metrics and alerts. Day-to-day operation is in [docs/operations.md](docs/operations.md).
 
 ## Documentation
