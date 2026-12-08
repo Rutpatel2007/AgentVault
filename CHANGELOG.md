@@ -1,0 +1,69 @@
+# Changelog
+
+All notable changes to Denial of Wallet. Versions follow semantic versioning; the gateway reports its version at
+`GET /health` and in every evidence package.
+
+## 1.0.0-rc1 (2026-12-01)
+
+First release candidate. The Phase 4 Runtime Economic Firewall, hardened and packaged. Every result in this release
+is from the built-in mock provider (`MOCK_PROVIDER`); nothing has been validated against a live provider yet (see
+[docs/live-validation.md](docs/live-validation.md)).
+
+### Changed (behaviour)
+
+- **Digital Twin fails closed** for projects with a configured `twin_policy`: if no plan is admissible the run is held
+  (409 `no_admissible_plan`, action HOLD) and every request in it is refused until an operator approves a plan or
+  rejects the run. A client-requested plan that is not admissible is never silently replaced. Projects **without** a
+  `twin_policy` get the engine's thresholds as advice only and run the cheapest admissible plan
+  (`cheapest_admissible_no_twin_policy`); see [docs/digital-twin.md](docs/digital-twin.md).
+- The legacy hackathon API and its direct-to-Gemini route are off by default (`DOW_ENABLE_LEGACY_API`); the gateway's
+  `/v1/chat/completions` is the only route that can reach a provider.
+- Admin routes answer 401 with `WWW-Authenticate: Bearer` whenever credentials are missing or invalid (previously
+  503 when `DOW_ADMIN_TOKEN` was unset, which revealed the configuration).
+- `stream` must be a JSON boolean (400 otherwise).
+- `benchmark.run_phase4` refuses to write into any frozen results folder (now including `results/phase4`); its
+  default output is `results/phase4_rerun`.
+
+### Added
+
+- Configuration validation at startup with clear errors; `DOW_ENV=production` defaults (docs off, security headers,
+  CORS only for configured origins, JSON logs with credential redaction, admin body limit, login rate limit).
+- Health endpoints: `/health` and `/health/ready` (database, schema, reconciler, provider mode).
+- Migration `0011_twin_fail_closed`; tested rollback of one revision and forward again.
+- Docker image (non-root, no secrets baked in), compose stack with Postgres 16, restart policies, log rotation,
+  development and production env templates, `DOW_ENV_FILE` to choose the env file.
+- Held-run decisions: `GET /admin/projects/{id}/held-runs`, approve-plan and reject, in the API and the Lab.
+- Python SDK 1.0.0rc1: typed errors (`AuthenticationError`, `BudgetExceeded`, `PolicyViolation`, `RateLimited`,
+  `ApprovalPending`, `ApprovalTimeout`, `ApprovalRejected`, `RunHeld`, `GatewayUnavailable`, `ProviderError`,
+  `StreamInterrupted`), streaming helper, `dow.last` usage inspection,
+  `wait_for_plan`, rate-limit retry, no swallowed errors; nine runnable examples that work against mock projects.
+- Documentation set under `docs/` (quickstart to API reference; the API reference is generated and checked in CI).
+- Security Lab with eight sections (Live Gateway Monitor, Attack Laboratory, Failure Demonstration, Human Approval,
+  Digital Twin, Economic Ledger, Evidence and Audit, Runaway Research Agent), provenance labels, loading, empty and
+  error states, usable at phone width.
+- Gemini live validation harness (`python -m tools.live_validation`): preflight, printed plan, two confirmations,
+  a hard dollar ceiling that holds even if the provider reports unexpected usage, safe scenarios by default,
+  reasoning and stress scenarios opt-in, redacted report and evidence package, `pending` report without a key.
+- Executable 30-step acceptance test on a clean Docker deployment (`python -m tools.acceptance`).
+- Release benchmark (`python -m benchmark.run_final`) reporting each metric with its calculation and denominator.
+- Security regression tests (`tests/test_release_security.py`), a test-suite network guard (tests can only open
+  loopback sockets), and a release security review ([docs/security-review.md](docs/security-review.md)).
+- CI: lint (ruff), type check (mypy), dependency audit (pip-audit), generated-docs check, engine tests, backend tests
+  on SQLite and Postgres, migration tests, security regression tests, SDK install on Python 3.9 and 3.13, Lab script
+  check, Docker build and the acceptance test. No job can make a paid provider call.
+
+### Fixed
+
+- A developer's `.env` could leak into the test suite (`DOW_DOTENV=0`).
+- Dependency pins with known vulnerabilities (certifi, urllib3, multidict, pyasn1, PyJWT) upgraded.
+- Lab run failures could lose the error message in a deferred closure.
+
+### Frozen
+
+- Historical benchmark results in `backend/benchmark/results/phase2_baseline`, `phase2_rerun_phase3_code`, `phase3`
+  and `phase4` are unchanged and only read.
+
+## 0.4.0 (Phase 4)
+
+Run hierarchy and parent roll-up, operator accounts and roles, evidence packages, the first Security Lab, Digital
+Twin linkage to run budgets. See `GATEWAY.md` history and `backend/benchmark/results/phase4`.

@@ -14,6 +14,9 @@ def get_agent_usage(agent_id: str):
     try:
         return calculate_cost_metrics(agent_id)
 
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
     except Exception as exc:
         raise HTTPException(
             status_code=500,
@@ -25,6 +28,9 @@ def get_agent_usage(agent_id: str):
 def get_agent_cost(agent_id: str):
     try:
         return calculate_cost_metrics(agent_id)
+
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
 
     except Exception as exc:
         raise HTTPException(

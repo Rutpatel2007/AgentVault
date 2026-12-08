@@ -1,0 +1,12 @@
+[project]
+name = "dow-sdk"
+version = "1.0.0rc1"
+description = "Thin client for the Denial of Wallet gateway: scope propagation, structured errors, approval wait"
+requires-python = ">=3.9"
+dependencies = ["httpx>=0.27"]
+
+[project.optional-dependencies]
+openai = ["openai>=1.40"]
+
+[tool.setuptools]
+packages = ["dow_sdk"]

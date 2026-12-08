@@ -1,0 +1,55 @@
+# Known limitations (1.0.0-rc1)
+
+What this release does not do, or does only partly. Read this before relying on the gateway for real spend.
+
+## Validation
+
+- **Nothing is live-validated.** Every test, benchmark and acceptance result is from the built-in mock provider
+  (`MOCK_PROVIDER`). The Gemini harness is ready but has not been run with a key, so Gemini's real usage reporting,
+  reasoning-token behaviour, error shapes and streaming edge cases are untested against the real service.
+- **Benchmarks are synthetic.** Workload families are modelled on documented incident patterns, not recorded customer
+  traffic. Detection rates, prevented spend and overhead are properties of these workloads on one machine.
+- **Digital Twin accuracy is unknown.** On benchmark runs the twin predicts from a task label while the generator
+  decides the traffic, so its prediction error there says nothing about real tasks.
+- **No external security review.** The release security review ([security-review.md](security-review.md)) is internal.
+
+## Providers and pricing
+
+- One upstream protocol: the OpenAI-compatible chat completions endpoint. No native Gemini, Anthropic or embeddings
+  adapters.
+- Input tokens are estimated without the provider's tokenizer (rounded up); provider usage is authoritative at
+  settlement. A provider that bills more than a reservation is recorded as overage and stops later requests, but not
+  that one request.
+- Images are reserved at a flat, conservative 1,500 tokens each.
+- Parameters, tools and content whose cost the gateway cannot bound (search grounding, audio, files, context caching,
+  predicted outputs, service tiers) are refused, not forwarded.
+- Tool costs incurred outside the LLM call (search APIs, TTS, your own services) are not seen.
+- Prices come from a hand-maintained table (`1st_trial` `ProviderPricingConfig.LLM_PRICING`, overridable with
+  `DOW_PRICING_FILE`); a provider price change needs a release or a pricing file. Unknown models are refused.
+
+## Enforcement
+
+- Kill switches are checked about once per second during a stream, so up to about 1 s of output after a kill is
+  billed.
+- Streaming cut-off works at chunk granularity: a stream that overruns is stopped after the chunk that crossed the
+  limit (visible as small "spend above reservation" in the benchmark's streaming-overrun workloads).
+- A project without a `twin_policy` treats the twin's thresholds as advice; only configured policies hold runs.
+- Rate limits for login are per process; behind several replicas, add a limit at the reverse proxy.
+
+## Operations and security
+
+- No OIDC/SSO, MFA or per-project operator scoping; roles are global (viewer, operator, admin).
+- The audit table is not tamper-proof in the database. Evidence packages detect changes after export but do not
+  prove authenticity; sign the manifest hash or store it append-only if you need that.
+- The bootstrap admin token is a shared secret meant for first setup.
+- Type checking runs without strict Optional checks (tests cover those paths).
+- Tested deployment is a single gateway replica with Postgres 16 via Docker Compose. Several replicas share the
+  ledger safely (reservations are atomic in the database) but this was not load-tested.
+- The Security Lab is an operator console, not a multi-tenant customer portal.
+
+## Out of scope for this release
+
+- Native provider SDK adapters, embeddings and image generation.
+- Billing integration (invoices, chargeback) and multi-currency.
+- Anomaly detection or ML-based classification on the enforcement path: enforcement is deterministic policy.
+- Hosted or managed service operation.

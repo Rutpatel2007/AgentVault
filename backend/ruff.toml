@@ -1,0 +1,17 @@
+# Correctness lint for CI (pyflakes, pycodestyle errors, bugbear). Formatting is not enforced.
+target-version = "py311"
+line-length = 120
+extend-exclude = ["benchmark/results"]
+
+[lint]
+select = ["E", "F", "W", "B"]
+ignore = [
+  "E501",  # long lines: not enforced
+  "E731",  # lambda assignment
+  "B008",  # FastAPI Depends()/Query() defaults are the framework's idiom
+  "B904",  # raise ... from inside except: HTTP errors intentionally hide internal causes
+  "B023",  # closures in loops here are invoked immediately inside the loop iteration (anyio.to_thread.run_sync)
+]
+
+[lint.per-file-ignores]
+"tests/**" = ["F811", "F401", "B007", "B905"]  # pytest fixtures are imported and shadowed by design

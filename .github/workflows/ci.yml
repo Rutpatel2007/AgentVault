@@ -1,0 +1,147 @@
+# Continuous integration for Denial of Wallet. Runs on every push and pull request.
+#
+# No paid provider calls, ever: no job reads a provider secret, the provider keys are forced empty below, every test
+# runs against the in-process mock provider, and the test suite refuses any non-loopback network connection
+# (backend/tests/conftest.py). The Gemini live validation harness is NOT run here; it needs a key and two explicit
+# confirmations and is run by hand (docs/live-validation.md).
+name: ci
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  GEMINI_API_KEY: ""
+  DOW_UPSTREAM_API_KEY: ""
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  lint:
+    name: Lint, types, dependency audit, generated docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt ruff==0.17.6 mypy==2.3.1 pip-audit
+      - name: ruff (pyflakes, pycodestyle errors, bugbear)
+        working-directory: backend
+        run: ruff check app tools benchmark tests ../sdk/python
+      - name: mypy (gateway and SDK)
+        working-directory: backend
+        run: mypy
+      - name: Dependency vulnerabilities
+        run: pip-audit -r backend/requirements.txt
+      - name: API reference is up to date
+        working-directory: backend
+        run: python -m tools.gen_api_docs --check
+
+  engine:
+    name: Engine tests (1st_trial)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+      - working-directory: 1st_trial
+        run: python -m pytest -q tests
+
+  backend:
+    name: Backend unit and integration tests (SQLite and Postgres)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: dow
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"  # Security Lab page script syntax check (tests/test_release_lab.py)
+      - run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+      - name: Security regression tests
+        working-directory: backend
+        env:
+          DOW_TEST_POSTGRES_URL: postgresql://postgres:ci@localhost:5432/dow
+        run: python -m pytest -q tests/test_release_security.py tests/test_release_hardening.py tests/test_phase4_operators.py
+      - name: Migration tests (up, down one revision, forward again)
+        working-directory: backend
+        env:
+          DOW_TEST_POSTGRES_URL: postgresql://postgres:ci@localhost:5432/dow
+        run: python -m pytest -q tests/test_migrations.py
+      - name: Full suite (gateway, ledger properties, SDK, examples, Lab, live harness in mock mode)
+        working-directory: backend
+        env:
+          DOW_TEST_POSTGRES_URL: postgresql://postgres:ci@localhost:5432/dow
+        run: python -m pytest -q
+
+  sdk:
+    name: SDK package (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the SDK on its own (no gateway dependencies)
+        run: pip install ./sdk/python
+      - name: Import and compile examples
+        run: |
+          python -c "import dow_sdk; from dow_sdk import DoW, DoWError, BudgetExceeded, RunHeld; print(dow_sdk.__name__)"
+          python -m compileall -q sdk/python/examples
+
+  frontend:
+    name: Security Lab page check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Script syntax
+        run: |
+          python3 - <<'EOF'
+          import re, pathlib
+          html = pathlib.Path("backend/app/gateway/static/lab.html").read_text()
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          assert scripts, "no inline script found"
+          pathlib.Path("/tmp/lab.js").write_text("\n".join(scripts))
+          EOF
+          node --check /tmp/lab.js
+
+  docker:
+    name: Docker image and 30-step acceptance test (mock providers)
+    runs-on: ubuntu-latest
+    needs: [backend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r backend/requirements.txt
+      - name: Build image
+        run: docker build --build-arg DOW_GIT_COMMIT=${{ github.sha }} -t denial-of-wallet:1.0.0-rc1 .
+      - name: Acceptance test (clean deployment, 30 steps, restart, persistence)
+        working-directory: backend
+        run: python -m tools.acceptance --no-build --out /tmp/acceptance
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: acceptance-report
+          path: /tmp/acceptance

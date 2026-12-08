@@ -54,7 +54,9 @@ class TestDigitalTwinSubsystem(unittest.TestCase):
     # 3. Test Provider Pricing Calculations
     def test_provider_pricing_isolated_and_accurate(self):
         llm_cost = ProviderPricingConfig.calculate_llm_cost("gemini-2.5-flash", 1_000_000, 1_000_000)
-        self.assertEqual(llm_cost, 0.375)
+        self.assertEqual(llm_cost, 2.80)  # $0.30 in + $2.50 out per 1M (verified 2026-11-30)
+        # Long-context tier: prompts above 200k tokens are billed at the higher rate.
+        self.assertEqual(ProviderPricingConfig.calculate_llm_cost("gemini-2.5-pro", 300_000, 0), 0.75)
 
         serp_cost = ProviderPricingConfig.calculate_tool_cost("serpapi", "search", 5)
         self.assertEqual(serp_cost, 0.05)
@@ -126,7 +128,7 @@ class TestDigitalTwinSubsystem(unittest.TestCase):
     def test_usage_event_normalization(self):
         llm_evt = UsageEvent.create_llm_event("exec_01", "gemini-2.5-flash", 10000, 2000)
         self.assertEqual(llm_evt.provider, "gemini")
-        self.assertEqual(llm_evt.estimated_cost, 0.00135)
+        self.assertEqual(llm_evt.estimated_cost, 0.008)
 
         tool_evt = UsageEvent.create_tool_event("exec_01", "serpapi", "search", 2)
         self.assertEqual(tool_evt.provider, "serpapi")
@@ -273,201 +275,6 @@ class TestDigitalTwinSubsystem(unittest.TestCase):
     def test_firewall_budget_boundary_allow(self):
         session = self._create_test_session(max_cost=1.00)
         # Record $0.90 prior spend
-        EconomicLedger().record_event(UsageEvent.create_tool_event(session.execution_id, "serpapi", "search", 90, actual_cost=0.90))
-        
-        act = ProposedAction(execution_id=session.execution_id, action_type="tool_call", provider="serpapi", units=10) # $0.10 -> total exactly $1.00
-        dec = DigitalTwinFacade.authorize_action(session.execution_id, act)
-        self.assertEqual(dec.decision, "ALLOW")
-
-    # Test 3: Budget Exceeded Block
-    def test_firewall_budget_exceeded_block(self):
-        session = self._create_test_session(max_cost=1.00)
-        EconomicLedger().record_event(UsageEvent.create_tool_event(session.execution_id, "serpapi", "search", 91, actual_cost=0.91))
-        
-        act = ProposedAction(execution_id=session.execution_id, action_type="tool_call", provider="serpapi", units=10) # $0.10 -> total $1.01 > $1.00
-        dec = DigitalTwinFacade.authorize_action(session.execution_id, act)
-        self.assertEqual(dec.decision, "BLOCK")
-        self.assertIn("exceeds selected plan budget", dec.reasons[0])
-
-    # Test 4: Token Limit Exceeded Block
-    def test_firewall_token_limit_exceeded_block(self):
-        session = self._create_test_session(max_tokens=50000)
-        # Prior tokens = 48,000
-        EconomicLedger().record_event(UsageEvent.create_llm_event(session.execution_id, "gemini-2.5-flash", 40000, 8000, actual_cost=0.01))
-        
-        act = ProposedAction(execution_id=session.execution_id, action_type="llm_call", provider="gemini", model="gemini-2.5-flash", input_tokens=3000, output_tokens=1000) # 4,000 tokens -> 52,000 > 50,000
-        dec = DigitalTwinFacade.authorize_action(session.execution_id, act)
-        self.assertEqual(dec.decision, "BLOCK")
-        self.assertIn("exceed plan token ceiling", dec.reasons[0])
-
-    # Test 5: Tool Limit Exceeded Block
-    def test_firewall_tool_limit_exceeded_block(self):
-        session = self._create_test_session(max_tools=5)
-        for i in range(5):
-            EconomicLedger().record_event(UsageEvent.create_tool_event(session.execution_id, "serpapi", "search", 1, actual_cost=0.01))
-        
-        act = ProposedAction(execution_id=session.execution_id, action_type="tool_call", provider="serpapi", units=1) # 6th tool call
-        dec = DigitalTwinFacade.authorize_action(session.execution_id, act)
-        self.assertEqual(dec.decision, "BLOCK")
-        self.assertIn("exceed plan limit", dec.reasons[0])
-
-    # Test 6: Retry Limit Exceeded Block
-    def test_firewall_retry_limit_exceeded_block(self):
-        session = self._create_test_session(max_retries=2)
-        evt1 = UsageEvent(execution_id=session.execution_id, provider="gemini", operation="retry", actual_cost=0.01)
-        evt2 = UsageEvent(execution_id=session.execution_id, provider="gemini", operation="retry", actual_cost=0.01)
-        EconomicLedger().record_event(evt1)
-        EconomicLedger().record_event(evt2)
-        
-        act = ProposedAction(execution_id=session.execution_id, action_type="retry", provider="gemini", units=1)
-        dec = DigitalTwinFacade.authorize_action(session.execution_id, act)
-        self.assertEqual(dec.decision, "BLOCK")
-        self.assertIn("exceed plan limit", dec.reasons[0])
-
-    # Test 7: Step Limit Exceeded Block
-    def test_firewall_step_limit_exceeded_block(self):
-        session = self._create_test_session(max_steps=5)
-        for i in range(5):
-            EconomicLedger().record_event(UsageEvent.create_tool_event(session.execution_id, "serpapi", "search", 1, actual_cost=0.01))
-        
-        act = ProposedAction(execution_id=session.execution_id, action_type="step", provider="gemini", units=1)
-        dec = DigitalTwinFacade.authorize_action(session.execution_id, act)
-        self.assertEqual(dec.decision, "BLOCK")
-        self.assertIn("exceed plan step ceiling", dec.reasons[0])
-
-    # Test 8: Unauthorized Model Block
-    def test_firewall_unauthorized_model_block(self):
-        session = self._create_test_session(plan_model="gemini-2.5-flash")
-        session.policy.allowed_models = ["gemini-2.5-flash"] # Only Flash allowed
-        
-        act = ProposedAction(execution_id=session.execution_id, action_type="llm_call", provider="gemini", model="gemini-3.1-pro", input_tokens=1000, output_tokens=500)
-        dec, result = DigitalTwinFacade.execute_action_via_gateway(session.execution_id, act)
-        
-        self.assertEqual(dec.decision, "BLOCK")
-        self.assertIsNone(result) # Provider function NEVER executed!
-        self.assertIn("not permitted by selected economic plan", dec.reasons[0])
-
-    # Test 9: Unknown Provider or Model Block (Fail Closed)
-    def test_firewall_unknown_provider_or_model_block(self):
-        session = self._create_test_session()
-        act_unknown = ProposedAction(execution_id=session.execution_id, action_type="tool_call", provider="unrecognized_hacked_provider", units=1)
-        dec = DigitalTwinFacade.authorize_action(session.execution_id, act_unknown)
-        self.assertEqual(dec.decision, "BLOCK")
-        self.assertIn("Unknown tool provider", dec.reasons[0])
-
-    # Test 10: Ledger Cost Accumulation
-    def test_ledger_cost_accumulation(self):
-        exec_id = "exec_acc_100"
-        ledger = EconomicLedger()
-        ledger.record_event(UsageEvent.create_tool_event(exec_id, "serpapi", "search", 1, actual_cost=0.08))
-        ledger.record_event(UsageEvent.create_tool_event(exec_id, "serpapi", "search", 1, actual_cost=0.02))
-        ledger.record_event(UsageEvent.create_tool_event(exec_id, "serpapi", "search", 1, actual_cost=0.06))
-        ledger.record_event(UsageEvent.create_tool_event(exec_id, "serpapi", "search", 1, actual_cost=0.11))
-        
-        self.assertEqual(ledger.get_actual_cost(exec_id), 0.27)
-
-    # Test 11: Duplicate Event Idempotency
-    def test_ledger_duplicate_event_idempotency(self):
-        exec_id = "exec_idemp_101"
-        ledger = EconomicLedger()
-        evt = UsageEvent.create_tool_event(exec_id, "serpapi", "search", 1, actual_cost=0.15, event_id="evt_fixed_001")
-        
-        success1, msg1, cost1 = ledger.record_event(evt)
-        success2, msg2, cost2 = ledger.record_event(evt) # Duplicate ingestion!
-        
-        self.assertTrue(success1)
-        self.assertTrue(success2)
-        self.assertIn("Duplicate", msg2)
-        self.assertEqual(cost1, 0.15)
-        self.assertEqual(cost2, 0.15) # Cost counted ONCE!
-
-    # Test 12: Negative Cost Rejection
-    def test_ledger_negative_cost_rejection(self):
-        with self.assertRaises(ValueError):
-            UsageEvent(execution_id="exec_neg", provider="serpapi", operation="search", actual_cost=-0.05)
-
-    # Test 13: NaN and Infinity Rejection
-    def test_ledger_nan_inf_rejection(self):
-        with self.assertRaises(ValueError):
-            UsageEvent(execution_id="exec_nan", provider="serpapi", operation="search", actual_cost=float("nan"))
-
-    # Test 14: Blocked Action Does Not Create Spend
-    def test_blocked_action_does_not_create_spend(self):
-        session = self._create_test_session(max_cost=0.50)
-        # $0.45 spent
-        EconomicLedger().record_event(UsageEvent.create_tool_event(session.execution_id, "serpapi", "search", 45, actual_cost=0.45))
-        
-        provider_called = []
-        def dummy_provider():
-            provider_called.append(True)
-            return "executed"
-
-        act = ProposedAction(execution_id=session.execution_id, action_type="tool_call", provider="serpapi", units=20) # $0.20 -> $0.65 > $0.50
-        dec, res = DigitalTwinFacade.execute_action_via_gateway(session.execution_id, act, provider_func=dummy_provider)
-        
-        self.assertEqual(dec.decision, "BLOCK")
-        self.assertEqual(len(provider_called), 0) # Provider NEVER called!
-        self.assertEqual(EconomicLedger().get_actual_cost(session.execution_id), 0.45) # Spend unchanged!
-
-    # Test 15: Actual Cost Authoritative Over Estimate
-    def test_actual_cost_authoritative_over_estimate(self):
-        session = self._create_test_session(max_cost=1.00)
-        # Estimated was $0.30, but actual events sum to $0.34
-        EconomicLedger().record_event(UsageEvent.create_tool_event(session.execution_id, "serpapi", "search", 1, actual_cost=0.34))
-        
-        summary = DigitalTwinFacade.get_ledger_state(session.execution_id)
-        self.assertEqual(summary["actual_cost"], 0.34)
-        self.assertNotEqual(summary["actual_cost"], session.selected_plan.estimated_cost)
-
-    # Test 16: Concurrent Authorization Safety
-    def test_concurrent_authorization_safety(self):
-        session = self._create_test_session(max_cost=0.50)
-        # $0.40 spent. Remaining = $0.10.
-        EconomicLedger().record_event(UsageEvent.create_tool_event(session.execution_id, "serpapi", "search", 40, actual_cost=0.40))
-
-        results = []
-        def attempt_action():
-            act = ProposedAction(execution_id=session.execution_id, action_type="tool_call", provider="serpapi", units=8) # $0.08
-            dec = DigitalTwinFacade.authorize_action(session.execution_id, act)
-            results.append(dec.decision)
-
-        threads = [threading.Thread(target=attempt_action), threading.Thread(target=attempt_action)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
-
-        # One thread MUST be ALLOWED, the second thread MUST be BLOCKED (since combined $0.16 > $0.10)
-        self.assertEqual(results.count("ALLOW"), 1)
-        self.assertEqual(results.count("BLOCK"), 1)
-
-    # Test 17: Failed Provider Call No Spend Recorded
-    def test_failed_provider_call_no_spend_recorded(self):
-        session = self._create_test_session(max_cost=1.00)
-        def failing_provider():
-            raise RuntimeError("API Connection Error")
-
-        act = ProposedAction(execution_id=session.execution_id, action_type="tool_call", provider="serpapi", units=1)
-        dec, res = DigitalTwinFacade.execute_action_via_gateway(session.execution_id, act, provider_func=failing_provider)
-        
-        self.assertEqual(dec.decision, "ERROR")
-        self.assertIn("Provider execution failed", dec.reasons[0])
-        self.assertEqual(EconomicLedger().get_actual_cost(session.execution_id), 0.0) # Cost reservation released!
-
-    # Test 18: Accounting Failure Enters Fail-Safe State
-    def test_accounting_failure_enters_failsafe_state(self):
-        session = self._create_test_session(max_cost=1.00)
-        act = ProposedAction(execution_id=session.execution_id, action_type="tool_call", provider="serpapi", units=1)
-        
-        # Simulate accounting storage failure after provider call
-        dec, res = RuntimeEconomicFirewall().authorize_and_execute(
-            session.execution_id, act, simulate_accounting_failure=True
-        )
-        self.assertEqual(dec.decision, "ERROR")
-        self.assertIn("Accounting failure", dec.reasons[0])
-        self.assertEqual(session.status, "ACCOUNTING_ERROR")
-        
-# Record $0.90 prior spend
         EconomicLedger().record_event(UsageEvent.create_tool_event(session.execution_id, "serpapi", "search", 90, actual_cost=0.90))
         
         act = ProposedAction(execution_id=session.execution_id, action_type="tool_call", provider="serpapi", units=10) # $0.10 -> total exactly $1.00

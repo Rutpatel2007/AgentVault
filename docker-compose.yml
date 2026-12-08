@@ -1,0 +1,78 @@
+# Denial of Wallet: PostgreSQL + one-shot migration + gateway (+ optional stand-alone mock provider).
+#
+#   cp deploy/env.development.example .env     # or deploy/env.production.example; then edit
+#   docker compose up -d --build                # db -> migrate -> gateway, health-checked, restarts on failure
+#   docker compose logs -f gateway
+#   docker compose down                         # stop (data stays in the dow-pg volume)
+#   docker compose down -v                      # stop AND DELETE the database volume
+#
+# Without GEMINI_API_KEY the gateway still starts: create projects with provider_mode "mock" (CLI --mock) and
+# they are answered by the built-in mock provider. Full instructions: docs/deployment.md.
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "5"}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dow}
+      POSTGRES_USER: ${POSTGRES_USER:-dow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - dow-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    logging: *logging
+
+  migrate:
+    build: .
+    image: denial-of-wallet:${DOW_IMAGE_TAG:-1.0.0-rc1}
+    command: ["python", "-m", "app.gateway.cli", "migrate"]
+    env_file:
+      - path: ${DOW_ENV_FILE:-.env}
+        required: false
+    environment: &gateway-env
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dow}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-dow}
+      DOW_ENV: ${DOW_ENV:-production}
+      DOW_AUTO_MIGRATE: "0"
+    depends_on:
+      db: {condition: service_healthy}
+    restart: "no"
+    logging: *logging
+
+  gateway:
+    image: denial-of-wallet:${DOW_IMAGE_TAG:-1.0.0-rc1}
+    restart: unless-stopped
+    env_file:
+      - path: ${DOW_ENV_FILE:-.env}
+        required: false
+    environment: *gateway-env
+    depends_on:
+      db: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    ports:
+      # Loopback only by default: put a TLS-terminating reverse proxy in front (docs/deployment.md).
+      - "${DOW_BIND:-127.0.0.1:8000}:8000"
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    stop_grace_period: 25s
+    logging: *logging
+
+  mock-upstream:
+    # Stand-alone mock provider, only for pointing a whole gateway at it (benchmarks):
+    # docker compose --profile mock up -d, then DOW_UPSTREAM_BASE_URL=http://mock-upstream:9000/v1 DOW_EXECUTION_MODE=mock
+    profiles: ["mock"]
+    image: denial-of-wallet:${DOW_IMAGE_TAG:-1.0.0-rc1}
+    command: ["uvicorn", "tools.mock_upstream:app", "--host", "0.0.0.0", "--port", "9000"]
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  dow-pg:

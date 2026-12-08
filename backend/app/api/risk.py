@@ -15,6 +15,9 @@ def get_agent_risk(agent_id: str):
     try:
         return calculate_risk_score(agent_id)
 
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
     except Exception as exc:
         raise HTTPException(
             status_code=500,
@@ -26,6 +29,9 @@ def get_agent_risk(agent_id: str):
 def get_ai_analysis(agent_id: str):
     try:
         return analyze_agent_security(agent_id)
+
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
 
     except Exception as exc:
         raise HTTPException(
