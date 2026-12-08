@@ -44,6 +44,10 @@ def identify(authorization: Optional[str] = Header(default=None)) -> Actor:
                             headers={"WWW-Authenticate": "Bearer"})
     if not token or not secrets.compare_digest(supplied, token):
         raise HTTPException(401, "Invalid credentials", headers={"WWW-Authenticate": "Bearer"})
+    if not get_settings().admin_token_after_setup and operators.enabled_admin_exists():
+        raise HTTPException(401, "The bootstrap admin token is disabled now that an admin operator exists; log in "
+                            "with POST /admin/login (DOW_ADMIN_TOKEN_AFTER_SETUP=1 keeps it as break-glass)",
+                            headers={"WWW-Authenticate": "Bearer"})
     return operators.bootstrap_actor()
 
 
@@ -502,6 +506,11 @@ async def reconcile(who: Actor = Depends(require_role("operator"))):
 class LoginIn(BaseModel):
     username: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=1, max_length=1024)
+    totp: Optional[str] = Field(default=None, max_length=16)
+
+
+class MfaCodeIn(BaseModel):
+    code: str = Field(min_length=6, max_length=16)
 
 
 class OperatorIn(BaseModel):
@@ -515,17 +524,19 @@ class OperatorPatch(BaseModel):
     role: Optional[Literal["viewer", "operator", "admin"]] = None
     disabled: Optional[bool] = None
     password: Optional[str] = Field(default=None, max_length=1024)
+    mfa_reset: bool = False
 
 
 def _operator_error(exc: OperatorError):
-    status = {"invalid_login": 401, "locked": 429, "not_found": 404, "exists": 409}.get(exc.code, 400)
+    status = {"invalid_login": 401, "mfa_required": 401, "locked": 429, "not_found": 404, "exists": 409,
+              "mfa_already_enabled": 409}.get(exc.code, 400)
     raise HTTPException(status, {"code": exc.code, "message": str(exc)})
 
 
 @router.post("/login")
 async def login(body: LoginIn):
     try:
-        token, info = await anyio.to_thread.run_sync(operators.login, body.username, body.password)
+        token, info = await anyio.to_thread.run_sync(operators.login, body.username, body.password, body.totp)
     except OperatorError as exc:
         _operator_error(exc)
     return {"token": token, **info, "note": "Send as 'Authorization: Bearer <token>'. It is not shown again."}
@@ -543,6 +554,24 @@ async def logout(authorization: Optional[str] = Header(default=None), who: Actor
 @router.get("/me")
 async def me(who: Actor = Depends(identify)):
     return who.view()
+
+
+@router.post("/mfa/setup")
+async def mfa_setup(who: Actor = Depends(identify)):
+    """Starts TOTP enrolment for the signed-in operator. The secret is shown once."""
+    try:
+        return await anyio.to_thread.run_sync(operators.mfa_setup, who)
+    except OperatorError as exc:
+        _operator_error(exc)
+
+
+@router.post("/mfa/enable")
+async def mfa_enable(body: MfaCodeIn, who: Actor = Depends(identify)):
+    """Confirms enrolment with a current code. From then on, login needs a code."""
+    try:
+        return await anyio.to_thread.run_sync(operators.mfa_enable, who, body.code)
+    except OperatorError as exc:
+        _operator_error(exc)
 
 
 @router.get("/operators")
@@ -563,7 +592,7 @@ async def create_operator(body: OperatorIn, who: Actor = Depends(require_role("a
 async def patch_operator(operator_id: str, body: OperatorPatch, who: Actor = Depends(require_role("admin"))):
     try:
         return await anyio.to_thread.run_sync(lambda: operators.update_operator(
-            operator_id, who, body.role, body.disabled, body.password))
+            operator_id, who, body.role, body.disabled, body.password, body.mfa_reset))
     except OperatorError as exc:
         _operator_error(exc)
 

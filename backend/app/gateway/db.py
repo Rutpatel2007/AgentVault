@@ -226,6 +226,10 @@ operators = Table(
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("updated_at", DateTime(timezone=True), nullable=True),
     Column("last_login_at", DateTime(timezone=True), nullable=True),
+    # Migration 0013: TOTP second factor (app.gateway.operators)
+    Column("totp_secret", String(64), nullable=True),
+    Column("totp_enabled", Boolean, nullable=False, server_default=false()),
+    Column("totp_last_step", BigInteger, nullable=True),  # last accepted time step: codes cannot be replayed
 )
 
 operator_sessions = Table(

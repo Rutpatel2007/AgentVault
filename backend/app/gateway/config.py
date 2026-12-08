@@ -91,6 +91,11 @@ class GatewaySettings:
     bootstrap_admin_username: Optional[str] = None
     bootstrap_admin_password: Optional[str] = None
     gemini_model: str = "gemini-2.5-flash-lite"
+    # Operators without a confirmed TOTP second factor can only set one up (production default: on).
+    require_mfa: bool = False
+    # The DOW_ADMIN_TOKEN bootstrap identity stops working once an enabled admin operator exists
+    # (production default: on); set DOW_ADMIN_TOKEN_AFTER_SETUP=1 to keep it as a break-glass credential.
+    admin_token_after_setup: bool = True
     errors: Tuple[str, ...] = field(default=(), compare=False)
     warnings: Tuple[str, ...] = field(default=(), compare=False)
 
@@ -171,6 +176,8 @@ def _load() -> GatewaySettings:
     if not key:
         warnings.append("No provider key (GEMINI_API_KEY / DOW_UPSTREAM_API_KEY): only mock-mode projects can make "
                         "requests; provider-mode projects get 503 upstream_not_configured")
+    if prod and not _flag("DOW_REQUIRE_MFA", True):
+        warnings.append("DOW_REQUIRE_MFA=0 in production: operators can sign in with a password alone")
     if prod and not admin_token and not bu:
         warnings.append("Neither DOW_ADMIN_TOKEN nor DOW_BOOTSTRAP_ADMIN_* is set: create the first admin with "
                         "`python -m app.gateway.cli create-operator --role admin`")
@@ -198,6 +205,8 @@ def _load() -> GatewaySettings:
         bootstrap_admin_username=bu,
         bootstrap_admin_password=bp,
         gemini_model=os.getenv("GEMINI_MODEL") or "gemini-2.5-flash-lite",
+        require_mfa=_flag("DOW_REQUIRE_MFA", prod),
+        admin_token_after_setup=_flag("DOW_ADMIN_TOKEN_AFTER_SETUP", not prod),
         errors=tuple(errors),
         warnings=tuple(warnings),
     )

@@ -14,6 +14,12 @@ Every authenticated caller is an `Actor`: a str (the name written to audit recor
 carries the verified role, the operator id and how it was authenticated (session, bootstrap_token, local_cli).
 An OIDC/SSO login would be one more way to produce an Actor (method "oidc") after verifying the provider's
 ID token; that is a design hook only and is NOT implemented.
+
+Second factor: TOTP (RFC 6238: SHA-1, 30 s steps, 6 digits, one step of clock drift either way). An operator sets
+it up with POST /admin/mfa/setup and confirms it with a code (POST /admin/mfa/enable); from then on login needs the
+current code, and a code can be used once (replays are refused). With DOW_REQUIRE_MFA (on in production) an
+operator who has not confirmed a second factor gets a session that can only set one up (role "mfa_setup").
+An admin can reset another operator's second factor.
 """
 import base64
 import hashlib
@@ -38,6 +44,42 @@ MAX_FAILED_LOGINS = 5
 LOCKOUT = timedelta(minutes=15)
 TOKEN_PREFIX = "dow_op_"
 SCRYPT_N, SCRYPT_R, SCRYPT_P = 2 ** 14, 8, 1
+
+
+MFA_SETUP_ROLE = "mfa_setup"  # a session that may only enrol a second factor (no rank: every role check fails)
+TOTP_STEP_S, TOTP_DIGITS, TOTP_DRIFT_STEPS = 30, 6, 1
+TOTP_ISSUER = "Denial of Wallet"
+
+
+def new_totp_secret() -> str:
+    return base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
+
+
+def totp_code(secret: str, step: int) -> str:
+    key = base64.b32decode(secret + "=" * (-len(secret) % 8), casefold=True)
+    digest = hmac.new(key, step.to_bytes(8, "big"), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    value = int.from_bytes(digest[offset:offset + 4], "big") & 0x7FFFFFFF
+    return str(value % 10 ** TOTP_DIGITS).zfill(TOTP_DIGITS)
+
+
+def totp_match(secret: str, code: Optional[str], last_step: Optional[int], now_s: float) -> Optional[int]:
+    """The time step the code belongs to, or None. A step at or before last_step is a replay and never matches."""
+    code = (code or "").strip().replace(" ", "")
+    if not (code.isdigit() and len(code) == TOTP_DIGITS):
+        return None
+    current = int(now_s // TOTP_STEP_S)
+    for step in range(current - TOTP_DRIFT_STEPS, current + TOTP_DRIFT_STEPS + 1):
+        if last_step is not None and step <= last_step:
+            continue
+        if hmac.compare_digest(totp_code(secret, step), code):
+            return step
+    return None
+
+
+def _now_s() -> float:
+    import time
+    return time.time()
 
 
 class Actor(str):
@@ -110,7 +152,7 @@ def _check_password(password: str) -> None:
 
 
 def operator_view(o: Dict[str, Any]) -> Dict[str, Any]:
-    return {k: v for k, v in o.items() if k != "password_hash"}
+    return {k: v for k, v in o.items() if k not in ("password_hash", "totp_secret", "totp_last_step")}
 
 
 def create_operator(username: str, password: str, role: str, created_by: str,
@@ -145,8 +187,10 @@ def list_operators() -> List[Dict[str, Any]]:
 
 
 def update_operator(operator_id: str, actor: str, role: Optional[str] = None, disabled: Optional[bool] = None,
-                    password: Optional[str] = None) -> Dict[str, Any]:
+                    password: Optional[str] = None, mfa_reset: bool = False) -> Dict[str, Any]:
     values: Dict[str, Any] = {}
+    if mfa_reset:
+        values.update(totp_secret=None, totp_enabled=False, totp_last_step=None)
     if role is not None:
         if role not in ROLES:
             raise OperatorError("invalid_role", f"Role must be one of {', '.join(ROLES)}")
@@ -164,21 +208,22 @@ def update_operator(operator_id: str, actor: str, role: Optional[str] = None, di
         if not conn.execute(select(operators.c.id).where(operators.c.id == operator_id)).first():
             raise OperatorError("not_found", "Operator not found")
         conn.execute(update(operators).where(operators.c.id == operator_id).values(**values, updated_at=now))
-        if values.get("disabled") or password is not None:
-            # Disabling an account or resetting its password ends its sessions.
+        if values.get("disabled") or password is not None or mfa_reset:
+            # Disabling an account or resetting its password or second factor ends its sessions.
             conn.execute(update(operator_sessions).where(and_(
                 operator_sessions.c.operator_id == operator_id, operator_sessions.c.revoked_at.is_(None)))
                 .values(revoked_at=now))
         ledger._audit(conn, None, actor, "operator.updated", operator_id,
                       {k: v for k, v in {"role": role, "disabled": disabled,
-                                         "password_reset": True if password is not None else None}.items()
+                                         "password_reset": True if password is not None else None,
+                                         "mfa_reset": True if mfa_reset else None}.items()
                        if v is not None})
     return operator_view(get_operator(operator_id))
 
 
-def login(username: str, password: str) -> Tuple[str, Dict[str, Any]]:
+def login(username: str, password: str, totp: Optional[str] = None) -> Tuple[str, Dict[str, Any]]:
     """Returns (bearer token, session info). Raises OperatorError("invalid_login"|"locked") without saying
-    whether the username exists."""
+    whether the username exists, and "mfa_required" (after a correct password) when a code is needed."""
     now = utcnow()
     username = (username or "").strip().lower()
     with ledger.engine.connect() as conn:
@@ -194,6 +239,12 @@ def login(username: str, password: str) -> Tuple[str, Dict[str, Any]]:
         verify_password(password or "", _dummy_hash())
         raise OperatorError("locked", "Account temporarily locked after repeated failed logins")
     ok = verify_password(password or "", o["password_hash"]) and not o["disabled"]
+    mfa_step = None
+    if ok and o.get("totp_enabled"):
+        if not (totp or "").strip():
+            raise OperatorError("mfa_required", "Enter the 6-digit code from your authenticator app")
+        mfa_step = totp_match(o["totp_secret"], totp, o.get("totp_last_step"), _now_s())
+        ok = mfa_step is not None  # a wrong or replayed code counts as a failed login
     if not ok:
         with ledger.engine.begin() as conn:  # committed BEFORE raising, so the failure counts
             # Atomic increment: concurrent guesses cannot undercount.
@@ -213,10 +264,13 @@ def login(username: str, password: str) -> Tuple[str, Dict[str, Any]]:
                 "expires_at": now + timedelta(seconds=session_ttl_s())}
         conn.execute(operator_sessions.insert().values(**sess))
         conn.execute(update(operators).where(operators.c.id == o["id"]).values(
-            failed_logins=0, locked_until=None, last_login_at=now))
+            failed_logins=0, locked_until=None, last_login_at=now,
+            **({"totp_last_step": mfa_step} if mfa_step is not None else {})))
         ledger._audit(conn, None, Actor(o["username"], o["role"], "session", o["id"]), "operator.login", sess["id"])
+    from app.gateway.config import get_settings
+    setup_only = get_settings().require_mfa and not o.get("totp_enabled")
     return token, {"session_id": sess["id"], "expires_at": sess["expires_at"], "username": o["username"],
-                   "role": o["role"]}
+                   "role": MFA_SETUP_ROLE if setup_only else o["role"], "mfa_enabled": bool(o.get("totp_enabled"))}
 
 
 def authenticate_session(token: str) -> Optional[Actor]:
@@ -224,7 +278,8 @@ def authenticate_session(token: str) -> Optional[Actor]:
         return None
     now = utcnow()
     with ledger.engine.connect() as conn:
-        row = conn.execute(select(operator_sessions, operators.c.username, operators.c.role, operators.c.disabled)
+        row = conn.execute(select(operator_sessions, operators.c.username, operators.c.role, operators.c.disabled,
+                                  operators.c.totp_enabled)
                            .join(operators, operators.c.id == operator_sessions.c.operator_id)
                            .where(operator_sessions.c.token_hash == _token_hash(token))).mappings().first()
     if not row or row["revoked_at"] is not None or row["disabled"]:
@@ -235,7 +290,51 @@ def authenticate_session(token: str) -> Optional[Actor]:
         exp = exp.replace(tzinfo=timezone.utc)
     if exp <= now:
         return None
+    from app.gateway.config import get_settings
+    if get_settings().require_mfa and not row["totp_enabled"]:
+        return Actor(row["username"], MFA_SETUP_ROLE, "session", row["operator_id"])
     return Actor(row["username"], row["role"], "session", row["operator_id"])
+
+
+def mfa_setup(actor: Actor) -> Dict[str, Any]:
+    """Starts enrolment for the calling operator: a new secret (shown once) and an otpauth:// URI for a QR code."""
+    from urllib.parse import quote
+    if actor.method != "session" or not actor.operator_id:
+        raise OperatorError("not_an_operator", "Only an operator session can set up a second factor")
+    secret = new_totp_secret()
+    with ledger.engine.begin() as conn:
+        o = conn.execute(select(operators.c.totp_enabled).where(operators.c.id == actor.operator_id)).first()
+        if o is None:
+            raise OperatorError("not_found", "Operator not found")
+        if o.totp_enabled:
+            raise OperatorError("mfa_already_enabled", "A second factor is already enabled; an admin can reset it")
+        conn.execute(update(operators).where(operators.c.id == actor.operator_id)
+                     .values(totp_secret=secret, totp_enabled=False, totp_last_step=None, updated_at=utcnow()))
+        ledger._audit(conn, None, actor, "operator.mfa_setup_started", actor.operator_id)
+    label = quote(f"{TOTP_ISSUER}:{actor}")
+    uri = (f"otpauth://totp/{label}?secret={secret}&issuer={quote(TOTP_ISSUER)}"
+           f"&algorithm=SHA1&digits={TOTP_DIGITS}&period={TOTP_STEP_S}")
+    return {"secret": secret, "otpauth_uri": uri,
+            "next": "Add it to an authenticator app, then POST /admin/mfa/enable with the current code."}
+
+
+def mfa_enable(actor: Actor, code: str) -> Dict[str, Any]:
+    if actor.method != "session" or not actor.operator_id:
+        raise OperatorError("not_an_operator", "Only an operator session can enable a second factor")
+    with ledger.engine.begin() as conn:
+        o = conn.execute(select(operators.c.totp_secret, operators.c.totp_enabled, operators.c.totp_last_step)
+                         .where(operators.c.id == actor.operator_id)).first()
+        if o is None or not o.totp_secret:
+            raise OperatorError("mfa_not_started", "Start with POST /admin/mfa/setup")
+        if o.totp_enabled:
+            raise OperatorError("mfa_already_enabled", "A second factor is already enabled")
+        step = totp_match(o.totp_secret, code, o.totp_last_step, _now_s())
+        if step is None:
+            raise OperatorError("invalid_code", "That code is not valid; check the time on your device")
+        conn.execute(update(operators).where(operators.c.id == actor.operator_id)
+                     .values(totp_enabled=True, totp_last_step=step, updated_at=utcnow()))
+        ledger._audit(conn, None, actor, "operator.mfa_enabled", actor.operator_id)
+    return {"mfa_enabled": True, "note": "Future logins need a code from your authenticator app."}
 
 
 def logout(token: str) -> bool:
@@ -243,6 +342,12 @@ def logout(token: str) -> bool:
         return conn.execute(update(operator_sessions).where(and_(
             operator_sessions.c.token_hash == _token_hash(token), operator_sessions.c.revoked_at.is_(None)))
             .values(revoked_at=utcnow())).rowcount == 1
+
+
+def enabled_admin_exists() -> bool:
+    with ledger.engine.connect() as conn:
+        return conn.execute(select(operators.c.id).where(and_(operators.c.role == "admin",
+                                                              operators.c.disabled.is_(False))).limit(1)).first() is not None
 
 
 BOOTSTRAP = "bootstrap-admin"

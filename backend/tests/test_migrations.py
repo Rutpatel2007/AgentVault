@@ -66,5 +66,5 @@ def test_release_rollback_one_revision_and_forward(url, tmp_path):
         assert c.execute(text("select version_num from alembic_version")).scalar() == "0010_twin_plans"
     db.migrate(eng)
     with eng.connect() as c:
-        assert c.execute(text("select version_num from alembic_version")).scalar() == "0012_audit_chain"
+        assert c.execute(text("select version_num from alembic_version")).scalar() == "0013_operator_mfa"
     eng.dispose()
