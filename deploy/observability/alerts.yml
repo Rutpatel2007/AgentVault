@@ -1,0 +1,89 @@
+# Alert rules for Denial of Wallet (docs/operations.md explains each one and what to do).
+# Counters are per replica: rates are summed across replicas. Gauges read from the shared database are the
+# same on every replica: they use max().
+groups:
+  - name: dow-availability
+    rules:
+      - alert: DowGatewayDown
+        expr: up{job="dow-gateway"} == 0
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: "A gateway replica is not answering /metrics"
+          runbook: "docs/operations.md#dowgatewaydown"
+      - alert: DowNotReady
+        expr: dow_ready == 0
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: "A gateway replica fails its readiness check (database, schema or reconciler); it blocks traffic"
+          runbook: "docs/operations.md#downotready"
+      - alert: DowFirewallUnavailable
+        expr: sum(increase(dow_firewall_unavailable_total[5m])) > 0
+        labels: {severity: page}
+        annotations:
+          summary: "Authorization failed and requests were blocked (fail closed)"
+          runbook: "docs/operations.md#dowfirewallunavailable"
+      - alert: DowReconcilerStalled
+        expr: max(dow_reconciler_age_seconds) > 600
+        for: 5m
+        labels: {severity: ticket}
+        annotations:
+          summary: "The reconciler has not completed for 10 minutes; expired reservations are not being charged"
+          runbook: "docs/operations.md#dowreconcilerstalled"
+
+  - name: dow-money
+    rules:
+      - alert: DowSettlementFailures
+        expr: sum(increase(dow_settlement_failures_total[10m])) > 0
+        labels: {severity: page}
+        annotations:
+          summary: "Settlements failed; their reservations stay held until the reconciler charges them in full"
+          runbook: "docs/operations.md#dowsettlementfailures"
+      - alert: DowOverage
+        expr: sum(increase(dow_overage_micro_usd_total[1h])) > 0
+        labels: {severity: ticket}
+        annotations:
+          summary: "The provider billed more than a reserved worst case (usually hidden reasoning tokens)"
+          runbook: "docs/operations.md#dowoverage"
+      - alert: DowReservationsOverdue
+        expr: max(dow_reservations_overdue) > 0
+        for: 15m
+        labels: {severity: ticket}
+        annotations:
+          summary: "Reservations are past their expiry and have not been reconciled"
+          runbook: "docs/operations.md#dowreservationsoverdue"
+      - alert: DowApprovalsWaiting
+        expr: max(dow_approvals_pending) > 0
+        for: 30m
+        labels: {severity: ticket}
+        annotations:
+          summary: "Agents are held waiting for an operator approval for over 30 minutes"
+          runbook: "docs/operations.md#dowapprovalswaiting"
+
+  - name: dow-provider
+    rules:
+      - alert: DowProviderErrors
+        expr: |
+          sum(rate(dow_upstream_outcomes_total{outcome!="ok"}[10m]))
+            / clamp_min(sum(rate(dow_upstream_outcomes_total[10m])), 1e-9) > 0.05
+          and sum(increase(dow_upstream_outcomes_total[10m])) > 20
+        for: 10m
+        labels: {severity: ticket}
+        annotations:
+          summary: "More than 5% of forwarded requests fail at the provider"
+          runbook: "docs/operations.md#dowprovidererrors"
+      - alert: DowProviderAuthFailing
+        expr: sum(increase(dow_upstream_outcomes_total{outcome=~"http_401|http_403"}[5m])) > 0
+        labels: {severity: page}
+        annotations:
+          summary: "The provider rejects the gateway's API key"
+          runbook: "docs/operations.md#dowproviderauthfailing"
+      - alert: DowGatewayOverheadHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(dow_gateway_overhead_seconds_bucket[10m]))) > 0.25
+        for: 15m
+        labels: {severity: ticket}
+        annotations:
+          summary: "The firewall adds more than 250 ms at p95 before forwarding"
+          runbook: "docs/operations.md#dowgatewayoverheadhigh"

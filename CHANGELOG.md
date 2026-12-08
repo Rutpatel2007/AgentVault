@@ -3,6 +3,35 @@
 All notable changes to Denial of Wallet. Versions follow semantic versioning; the gateway reports its version at
 `GET /health` and in every evidence package.
 
+## Unreleased
+
+### Live validation (Phase 1)
+- Validated against the real Gemini API on `gemini-3.5-flash-lite` (2026-12-08): all seven safe checks, the stress
+  check, and every charge re-computed exactly from the provider's usage. See [docs/gemini.md](docs/gemini.md).
+- Dated price changes (`price_changes`), prices for Gemini 3.5 Flash Lite, 3.6 Flash and 3.8 Flash. Gemini's
+  list-wrapped error bodies are handled.
+
+### Security (Phase 2)
+- Operator two-factor login (TOTP), required in production. The bootstrap token switches off once an admin exists.
+- Tamper-evident audit log (hash chain, optional HMAC key), `GET /admin/audit/verify` and `cli audit-verify`.
+- Per-project operator scope. A threat model ([docs/threat-model.md](docs/threat-model.md)) and
+  [SECURITY.md](SECURITY.md).
+
+### Production operations (Phase 3)
+- `GET /metrics` (Prometheus, bearer token, off by default). Eleven alert rules and a Grafana dashboard in
+  `deploy/observability`, with a runbook in [docs/operations.md](docs/operations.md).
+- HTTPS overlay with automatic certificates (Caddy), daily backups with retention, and a backup and restore rehearsal
+  that CI runs after every acceptance test.
+- Multi-replica load test (`tools/load_test.py`, [report](docs/reports/load-test-2026-12-08.md)).
+- Fixed: bursts across several replicas could exhaust Postgres connections, so requests were refused (fail closed).
+  The pool is now bounded (`DOW_DB_POOL_SIZE`, `DOW_DB_MAX_OVERFLOW`, `DOW_DB_POOL_TIMEOUT_S`) and compose raises
+  `max_connections`.
+- Fixed: a request whose log could not be written left its reservation held until expiry; it is now released at once.
+- An API key's `last_used_at` is written at most once a minute. Writing it on every request made all traffic on one
+  key wait for the same row lock.
+- Opt-in weekly live validation workflow (`.github/workflows/live-validation.yml`). A step-by-step production guide
+  ([docs/production.md](docs/production.md)).
+
 ## 1.0.0-rc1 (2026-12-01)
 
 First release candidate. The Phase 4 Runtime Economic Firewall, hardened and packaged. Every result in this release

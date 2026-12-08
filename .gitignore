@@ -36,3 +36,7 @@ Thumbs.db
 backend/tools/live_results/
 backend/tools/live_results_mock/
 live-validation-results/
+
+# Local deployment state
+backups/
+deploy/observability/metrics_token

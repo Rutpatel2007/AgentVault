@@ -1,5 +1,9 @@
 # Deployment
 
+Reference for running the gateway in production. For a step-by-step setup on one server (HTTPS, backups,
+monitoring), start with [production](production.md); for alerts and day-to-day operation, see
+[operations](operations.md).
+
 ## Production checklist
 
 1. `cp deploy/env.production.example .env` and replace every `REPLACE_WITH_GENERATED_SECRET`

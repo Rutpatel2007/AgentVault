@@ -55,8 +55,12 @@ Then follow [docs/quickstart.md](docs/quickstart.md). For live use, set `GEMINI_
 
 Version **1.0.0-rc1**. All behaviour is tested against a built-in mock provider on SQLite and PostgreSQL. **Live
 validation against Gemini passed** on 2026-12-08 with `gemini-3.5-flash-lite`: safe, reasoning and concurrency checks
-ran with real requests and every charge re-computed exactly. See [docs/gemini.md](docs/gemini.md). No
+ran with real requests and every charge re-computed exactly. See [docs/gemini.md](docs/gemini.md). A 4-replica load
+test showed no overspend under 200 simultaneous requests ([report](docs/reports/load-test-2026-12-08.md)). No
 formal security audit has been done. See [docs/AUDIT.md](docs/AUDIT.md) for the capability matrix.
+
+**Running it in production:** [docs/production.md](docs/production.md) covers an empty server to a live gateway:
+HTTPS, backups, metrics and alerts. Day-to-day operation is in [docs/operations.md](docs/operations.md).
 
 ## Documentation
 
