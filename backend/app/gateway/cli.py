@@ -106,6 +106,12 @@ def main(argv=None) -> int:
     au.add_argument("--project", required=True)
     au.add_argument("--limit", type=int, default=50)
     sub.add_parser("audit-verify", help="re-compute the audit log hash chain; exit 1 if it was tampered with")
+    pu = sub.add_parser("purge", help="retention: delete old request traces and sent notifications (dry run "
+                                      "unless --yes); the ledger, budgets, approvals and audit log are kept")
+    pu.add_argument("--trace-days", type=int, help="delete request lifecycle traces older than this many days")
+    pu.add_argument("--notification-days", type=int, help="delete delivered or failed notifications older than this")
+    pu.add_argument("--yes", action="store_true", help="really delete (default: only count)")
+    pu.add_argument("--actor", default=None)
     args = ap.parse_args(argv)
 
     if args.cmd == "check-config":
@@ -232,6 +238,16 @@ def main(argv=None) -> int:
         return 0 if out["ok"] else 1
     elif args.cmd == "audit":
         print(json.dumps(ledger.list_audit(args.project, args.limit), indent=2, default=str))
+    elif args.cmd == "purge":
+        if args.trace_days is None and args.notification_days is None:
+            print("Nothing to do: give --trace-days and/or --notification-days")
+            return 2
+        for v in (args.trace_days, args.notification_days):
+            if v is not None and v < 1:
+                print("Ages must be at least 1 day")
+                return 2
+        out = ledger.purge(args.trace_days, args.notification_days, cli_actor(args.actor), dry_run=not args.yes)
+        print(json.dumps(out, indent=2))
     elif args.cmd == "audit-verify":
         out = ledger.verify_audit_chain()
         print(json.dumps(out, indent=2))

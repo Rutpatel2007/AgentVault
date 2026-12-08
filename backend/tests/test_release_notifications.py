@@ -145,3 +145,26 @@ def test_budget_warnings_notify(client, gw):
     rx = Receiver()
     notify.dispatch_once(client=rx.client())
     assert [json.loads(x.content)["type"] for x in rx.got] == ["budget.warning"]
+
+
+def test_retention_purge_counts_first_and_keeps_the_ledger(client, gw):
+    from datetime import timedelta
+    from sqlalchemy import func, select, update
+    from app.gateway.db import request_events, requests
+    _, key = make_project()
+    assert chat(client, key, max_tokens=10).status_code == 200
+    with ledger.engine.begin() as conn:
+        conn.execute(update(request_events).values(at=notify.utcnow() - timedelta(days=40)))
+        n_events = conn.execute(select(func.count()).select_from(request_events)).scalar()
+        n_requests = conn.execute(select(func.count()).select_from(requests)).scalar()
+    dry = ledger.purge(30, 30, "tester")
+    assert dry["dry_run"] and dry["trace_events"] == n_events > 0
+    with ledger.engine.connect() as conn:
+        assert conn.execute(select(func.count()).select_from(request_events)).scalar() == n_events
+    real = ledger.purge(30, 30, "tester", dry_run=False)
+    with ledger.engine.connect() as conn:
+        assert conn.execute(select(func.count()).select_from(request_events)).scalar() == 0
+        assert conn.execute(select(func.count()).select_from(requests)).scalar() == n_requests
+    assert real["trace_events"] == n_events
+    assert ledger.list_audit(None, 5)[0]["action"] == "retention.purged"
+    assert ledger.verify_audit_chain()["ok"]
