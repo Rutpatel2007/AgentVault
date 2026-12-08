@@ -91,6 +91,10 @@ class GatewaySettings:
     bootstrap_admin_username: Optional[str] = None
     bootstrap_admin_password: Optional[str] = None
     gemini_model: str = "gemini-2.5-flash-lite"
+    # Database connections per replica (validated here; used by db.make_engine).
+    db_pool_size: int = 10
+    db_max_overflow: int = 5
+    db_pool_timeout_s: int = 10
     # Operators without a confirmed TOTP second factor can only set one up (production default: on).
     require_mfa: bool = False
     # The DOW_ADMIN_TOKEN bootstrap identity stops working once an enabled admin operator exists
@@ -205,6 +209,9 @@ def _load() -> GatewaySettings:
         bootstrap_admin_username=bu,
         bootstrap_admin_password=bp,
         gemini_model=os.getenv("GEMINI_MODEL") or "gemini-2.5-flash-lite",
+        db_pool_size=_raw_int("DOW_DB_POOL_SIZE", 10, errors, 1),
+        db_max_overflow=_raw_int("DOW_DB_MAX_OVERFLOW", 5, errors, 0),
+        db_pool_timeout_s=_raw_int("DOW_DB_POOL_TIMEOUT_S", 10, errors, 1),
         require_mfa=_flag("DOW_REQUIRE_MFA", prod),
         admin_token_after_setup=_flag("DOW_ADMIN_TOKEN_AFTER_SETUP", not prod),
         errors=tuple(errors),
