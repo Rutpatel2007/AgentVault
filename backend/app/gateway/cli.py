@@ -105,6 +105,7 @@ def main(argv=None) -> int:
     au = sub.add_parser("audit")
     au.add_argument("--project", required=True)
     au.add_argument("--limit", type=int, default=50)
+    sub.add_parser("audit-verify", help="re-compute the audit log hash chain; exit 1 if it was tampered with")
     args = ap.parse_args(argv)
 
     if args.cmd == "check-config":
@@ -231,6 +232,10 @@ def main(argv=None) -> int:
         return 0 if out["ok"] else 1
     elif args.cmd == "audit":
         print(json.dumps(ledger.list_audit(args.project, args.limit), indent=2, default=str))
+    elif args.cmd == "audit-verify":
+        out = ledger.verify_audit_chain()
+        print(json.dumps(out, indent=2))
+        return 0 if out["ok"] else 1
     return 0
 
 

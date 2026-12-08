@@ -48,7 +48,7 @@ def gw(request, tmp_path, monkeypatch):
     else:
         engine = db.make_engine(request.param)
         with engine.begin() as conn:
-            for t in ("dow_lab_runs", "dow_operator_sessions", "dow_operators", "dow_request_events", "dow_run_predictions", "dow_audit_events", "dow_approvals", "dow_requests", "dow_reservations", "dow_budgets", "dow_api_keys", "dow_projects", "alembic_version",
+            for t in ("dow_lab_runs", "dow_operator_sessions", "dow_operators", "dow_request_events", "dow_run_predictions", "dow_audit_head", "dow_audit_events", "dow_approvals", "dow_requests", "dow_reservations", "dow_budgets", "dow_api_keys", "dow_projects", "alembic_version",
                       "policy_actions", "attack_events", "usage_events", "agents"):
                 conn.exec_driver_sql(f"DROP TABLE IF EXISTS {t} CASCADE")
     db.migrate(engine)
