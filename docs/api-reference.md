@@ -292,3 +292,9 @@ Ready
 - `GET /admin/held-runs`
 - `POST /admin/mfa/enable`
 - `POST /admin/mfa/setup`
+- `GET /admin/notifications`
+- `GET /admin/notifications/channels`
+- `POST /admin/notifications/channels`
+- `DELETE /admin/notifications/channels/{channel_id}`
+- `PATCH /admin/notifications/channels/{channel_id}`
+- `POST /admin/notifications/channels/{channel_id}/test`

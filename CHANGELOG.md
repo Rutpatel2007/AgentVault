@@ -32,6 +32,11 @@ All notable changes to Denial of Wallet. Versions follow semantic versioning; th
 - Opt-in weekly live validation workflow (`.github/workflows/live-validation.yml`). A step-by-step production guide
   ([docs/production.md](docs/production.md)).
 
+### Product (Phase 4)
+- Notifications to Slack and signed webhooks for approval requests, held runs, blocked requests, budget warnings and
+  overages. They use an outbox with retries, collapse repeats, refuse private destinations by default, and have a
+  Notifications tab in the console. See [docs/notifications.md](docs/notifications.md).
+
 ## 1.0.0-rc1 (2026-12-01)
 
 First release candidate. The Phase 4 Runtime Economic Firewall, hardened and packaged. Every result in this release

@@ -57,6 +57,9 @@ Checks (errors in every environment unless marked):
 | `DOW_RECONCILE_INTERVAL_S` | `60` | Reconciler period |
 | `DOW_MAX_BODY_BYTES` | `8000000` | Largest `/v1` request body (413 above it) |
 | `DOW_ADMIN_MAX_BODY_BYTES` | `1000000` | Largest admin request body |
+| `DOW_PUBLIC_URL` | unset | Public base URL, used for console links in [notifications](notifications.md) |
+| `DOW_NOTIFY_INTERVAL_S` / `DOW_NOTIFY_DEDUPE_S` | `5` / `900` | Notification dispatcher period and repeat-collapsing window |
+| `DOW_NOTIFY_ALLOW_PRIVATE_NETWORKS` | `0` | Allow notification channels on private, loopback or link-local addresses |
 | `DOW_METRICS_TOKEN` (or `_FILE`) | unset | Bearer token for `GET /metrics` (Prometheus); unset means `/metrics` is 404 |
 | `DOW_DB_POOL_SIZE` / `DOW_DB_MAX_OVERFLOW` | `10` / `5` | Postgres connections per replica (steady / burst) |
 | `DOW_DB_POOL_TIMEOUT_S` | `10` | How long a request waits for a free connection before failing closed (503) |

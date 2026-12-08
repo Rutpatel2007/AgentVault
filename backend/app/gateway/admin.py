@@ -632,6 +632,80 @@ async def patch_operator(operator_id: str, body: OperatorPatch, who: Actor = Dep
         _operator_error(exc)
 
 
+# ------------------------------------------------------------------ notifications
+class ChannelIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    kind: Literal["webhook", "slack"]
+    url: str = Field(min_length=8, max_length=2000)
+    project_id: Optional[str] = None
+    events: Optional[List[str]] = None
+
+
+class ChannelPatch(BaseModel):
+    enabled: Optional[bool] = None
+    events: Optional[List[str]] = None
+
+
+@router.get("/notifications/channels")
+async def list_channels(who: Actor = Depends(require_role("admin"))):
+    from app.gateway import notify
+    rows = await anyio.to_thread.run_sync(notify.list_channels)
+    return {"channels": [notify.view(r) for r in rows], "events": list(notify.EVENTS)}
+
+
+@router.post("/notifications/channels")
+async def create_channel(body: ChannelIn, who: Actor = Depends(require_role("admin"))):
+    from app.gateway import notify
+    try:
+        out = await anyio.to_thread.run_sync(lambda: notify.create_channel(
+            body.name, body.kind, body.url, body.project_id, body.events, str(who)))
+    except notify.ChannelError as exc:
+        raise HTTPException(400, {"code": "invalid_channel", "message": str(exc)})
+    await anyio.to_thread.run_sync(lambda: ledger.audit(body.project_id, who, "notification_channel.created", out["id"],
+                                                        {"kind": body.kind, "host": out["destination_host"],
+                                                         "events": out["events"]}))
+    return out
+
+
+@router.patch("/notifications/channels/{channel_id}")
+async def patch_channel(channel_id: str, body: ChannelPatch, who: Actor = Depends(require_role("admin"))):
+    from app.gateway import notify
+    try:
+        out = await anyio.to_thread.run_sync(lambda: notify.update_channel(channel_id, body.enabled, body.events))
+    except KeyError:
+        raise HTTPException(404, "Channel not found")
+    except notify.ChannelError as exc:
+        raise HTTPException(400, {"code": "invalid_channel", "message": str(exc)})
+    await anyio.to_thread.run_sync(lambda: ledger.audit(out["project_id"], who, "notification_channel.updated",
+                                                        channel_id, body.model_dump(exclude_none=True)))
+    return out
+
+
+@router.delete("/notifications/channels/{channel_id}")
+async def delete_channel(channel_id: str, who: Actor = Depends(require_role("admin"))):
+    from app.gateway import notify
+    if not await anyio.to_thread.run_sync(notify.delete_channel, channel_id):
+        raise HTTPException(404, "Channel not found")
+    await anyio.to_thread.run_sync(lambda: ledger.audit(None, who, "notification_channel.deleted", channel_id, {}))
+    return {"deleted": channel_id}
+
+
+@router.post("/notifications/channels/{channel_id}/test")
+async def test_channel(channel_id: str, who: Actor = Depends(require_role("admin"))):
+    from app.gateway import notify
+    try:
+        return await anyio.to_thread.run_sync(notify.send_test, channel_id)
+    except KeyError:
+        raise HTTPException(404, "Channel not found")
+
+
+@router.get("/notifications")
+async def list_notifications(channel_id: Optional[str] = None, limit: int = 100,
+                             who: Actor = Depends(require_role("admin"))):
+    from app.gateway import notify
+    return {"notifications": await anyio.to_thread.run_sync(lambda: notify.recent(min(limit, 500), channel_id))}
+
+
 # ------------------------------------------------------------------ Live Security Lab support (Phase 4.7)
 @router.get("/projects")
 async def list_projects(limit: int = 200, who: Actor = Depends(require_role("viewer"))):

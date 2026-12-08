@@ -16,7 +16,7 @@ from tests.test_release_twin_fail_closed import MEDIUM, reg
 H = {"Authorization": f"Bearer {ADMIN}"}
 LAB = (__import__("pathlib").Path(__file__).resolve().parents[1] / "app/gateway/static/lab.html").read_text()
 SCRIPT = LAB.split("<script>", 1)[1].split("</script>", 1)[0]
-SECTIONS = ["monitor", "attacks", "failures", "approvals", "twin", "ledger", "evidence", "runaway"]
+SECTIONS = ["monitor", "attacks", "failures", "approvals", "twin", "ledger", "evidence", "runaway", "notify"]
 
 
 def _routes(app):
@@ -32,7 +32,7 @@ def _routes(app):
     return out
 
 
-def test_all_eight_sections_exist_and_are_in_the_navigation():
+def test_all_sections_exist_and_are_in_the_navigation():
     tabs = re.search(r"const TABS = (\[.*?\]);", SCRIPT, re.S).group(1)
     assert re.findall(r'\["(\w+)",', tabs) == SECTIONS
     for s in SECTIONS:
