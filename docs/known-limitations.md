@@ -46,8 +46,13 @@ What this release does not do, or does only partly. Read this before relying on 
   somewhere append-only if you need proof against an administrator who holds the key.
 - The bootstrap admin token is a shared secret meant for first setup.
 - Type checking runs without strict Optional checks (tests cover those paths).
-- Tested deployment is a single gateway replica with Postgres 16 via Docker Compose. Several replicas share the
-  ledger safely (reservations are atomic in the database) but this was not load-tested.
+- Several replicas share the ledger safely: `tools/load_test.py` sends 200 simultaneous requests across 4 replicas
+  at a budget that fits 25, and exactly 25 are allowed with no overspend
+  ([report](reports/load-test-2026-12-08.md)). All requests of one project update the same budget rows, so one
+  project's throughput is bounded by Postgres row locks. The measured figure is about 75 requests/s at 32 concurrent
+  requests, on a laptop running Docker Desktop. Different projects do not contend with each other.
+- Gateway overhead (receive to forward) was 37 ms p50 unloaded and 123 ms p50 under that load on the same laptop. It
+  is mostly Postgres round trips; measure on your own hardware with `tools/load_test.py`.
 - The Security Lab is an operator console, not a multi-tenant customer portal.
 
 ## Out of scope for this release

@@ -26,6 +26,8 @@ reaches the provider. Version 1.0.0-rc1.
 
 | Operating it | |
 |---|---|
+| [Production](production.md) | From an empty server to a live gateway: HTTPS, backups, monitoring, checklist |
+| [Operations](operations.md) | Metrics, alerts and their runbook, fail-closed behaviour, retries, prices, capacity |
 | [Deployment](deployment.md) | Production settings, backups, restore and migration rollback |
 | [Security](security.md) | Threat model, controls and what is not covered |
 | [Troubleshooting](troubleshooting.md) | Common errors and how to read them |

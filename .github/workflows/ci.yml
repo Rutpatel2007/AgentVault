@@ -136,9 +136,9 @@ jobs:
       - run: pip install -r backend/requirements.txt
       - name: Build image
         run: docker build --build-arg DOW_GIT_COMMIT=${{ github.sha }} -t denial-of-wallet:1.0.0-rc1 .
-      - name: Acceptance test (clean deployment, 30 steps, restart, persistence)
+      - name: Acceptance test (clean deployment, 30 steps, restart, persistence, backup and restore rehearsal)
         working-directory: backend
-        run: python -m tools.acceptance --no-build --out /tmp/acceptance
+        run: python -m tools.acceptance --no-build --restore-rehearsal --out /tmp/acceptance
       - uses: actions/upload-artifact@v4
         if: always()
         with:

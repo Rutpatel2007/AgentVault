@@ -4,6 +4,7 @@ provider. Executable and repeatable; every step records what it observed.
     cd backend && python -m tools.acceptance                 # build, start a clean stack, run, tear down
     cd backend && python -m tools.acceptance --no-build      # use the existing denial-of-wallet image
     cd backend && python -m tools.acceptance --keep          # leave the stack running afterwards
+    cd backend && python -m tools.acceptance --restore-rehearsal   # then back up and restore the database too
 
 It uses its own compose project (dow-acceptance) on 127.0.0.1:18000 with freshly generated secrets in a temporary env
 file, so it never touches another deployment or a .env file. Every LLM request goes to mock-mode projects (no
@@ -532,13 +533,14 @@ def dc(compose: List[str], *args: str) -> None:
         raise RuntimeError(f"docker compose {' '.join(args)} failed: {r.stderr[-800:]}")
 
 
-def write_report(acc: Acceptance, started: datetime, mode: str, out_dir: Optional[Path] = None) -> Path:
+def write_report(acc: Acceptance, started: datetime, mode: str, out_dir: Optional[Path] = None,
+                 rehearsal: Optional[Dict[str, Any]] = None) -> Path:
     out_dir = out_dir or REPO / "docs" / "reports"
     out_dir.mkdir(parents=True, exist_ok=True)
     passed = sum(s["pass"] for s in acc.steps)
     stem = f"acceptance-{started.strftime('%Y-%m-%d')}"
     data = {"started": started.isoformat(), "mode": mode, "provider": "MOCK_PROVIDER (mock-mode projects)",
-            "passed": passed, "total": len(acc.steps), "steps": acc.steps}
+            "passed": passed, "total": len(acc.steps), "steps": acc.steps, "restore_rehearsal": rehearsal}
     (out_dir / f"{stem}.json").write_text(json.dumps(data, indent=2, default=str))
     L = ["# Acceptance test report", "", f"- Run: {started.isoformat()} ({mode})",
          f"- Result: **{passed}/{len(acc.steps)} steps passed**",
@@ -549,6 +551,10 @@ def write_report(acc: Acceptance, started: datetime, mode: str, out_dir: Optiona
         obs = json.dumps(s["observed"], default=str).replace("|", "/")
         L.append(f"| {s['step']} | {s['title']} | {'pass' if s['pass'] else 'FAIL: ' + s.get('error', '')} | "
                  f"{s['seconds']} | `{obs}` |")
+    if rehearsal is not None:
+        L += ["", "## Backup and restore rehearsal", "",
+              f"- Result: **{'pass' if rehearsal['ok'] else 'FAIL'}**",
+              f"- Observed: `{json.dumps(rehearsal, default=str).replace('|', '/')}`"]
     (out_dir / f"{stem}.md").write_text("\n".join(L) + "\n")
     return out_dir / f"{stem}.md"
 
@@ -557,6 +563,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools.acceptance", description=__doc__.split("\n\n")[0])
     ap.add_argument("--no-build", action="store_true", help="use the existing denial-of-wallet image")
     ap.add_argument("--keep", action="store_true", help="leave the stack running")
+    ap.add_argument("--restore-rehearsal", action="store_true",
+                    help="after the 30 steps, dump the database, restore it into a scratch database and verify it "
+                         "(tools/restore_rehearsal.py); a failure fails the run")
     ap.add_argument("--out", type=Path, help="report folder (default docs/reports)")
     ap.add_argument("--base-url", help="run against an already running gateway instead (steps 1 and 29 limited); "
                                        "needs DOW_ACCEPTANCE_ADMIN_PASSWORD for user acceptance-admin")
@@ -580,8 +589,16 @@ def main(argv=None) -> int:
             dc(compose, "build")
     acc = Acceptance(base, compose)
     acc.ctx["admin_pw"] = pw
+    rehearsal = None
     try:
         acc.run()
+        if args.restore_rehearsal and compose:
+            from tools.restore_rehearsal import rehearse
+            try:
+                rehearsal = rehearse(compose, env_file.name)
+            except Exception as exc:  # noqa: BLE001
+                rehearsal = {"ok": False, "error": f"{exc.__class__.__name__}: {exc}"[:800]}
+            print(f"Restore rehearsal: {'pass' if rehearsal['ok'] else 'FAIL'} {json.dumps(rehearsal, default=str)}")
     finally:
         if compose and not args.keep:
             try:
@@ -591,10 +608,10 @@ def main(argv=None) -> int:
         if env_file:
             os.unlink(env_file.name)
     path = write_report(acc, started, "docker compose, clean volumes, DOW_ENV=production" if compose else f"--base-url {base}",
-                        args.out)
+                        args.out, rehearsal)
     passed = sum(s["pass"] for s in acc.steps)
     print(f"\n{passed}/{len(acc.steps)} steps passed. Report: {path}")
-    return 0 if passed == len(acc.steps) == 30 else 1
+    return 0 if passed == len(acc.steps) == 30 and (rehearsal is None or rehearsal["ok"]) else 1
 
 
 if __name__ == "__main__":
