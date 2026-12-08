@@ -40,9 +40,10 @@ What this release does not do, or does only partly. Read this before relying on 
 
 ## Operations and security
 
-- No OIDC/SSO, MFA or per-project operator scoping; roles are global (viewer, operator, admin).
-- The audit table is not tamper-proof in the database. Evidence packages detect changes after export but do not
-  prove authenticity; sign the manifest hash or store it append-only if you need that.
+- No OIDC/SSO or SAML. Operators have their own accounts with TOTP second factor, roles, and optional per-project
+  scope.
+- The audit log is hash-chained; it resists edits by someone who lacks `DOW_AUDIT_HMAC_KEY`. Copy the chain head
+  somewhere append-only if you need proof against an administrator who holds the key.
 - The bootstrap admin token is a shared secret meant for first setup.
 - Type checking runs without strict Optional checks (tests cover those paths).
 - Tested deployment is a single gateway replica with Postgres 16 via Docker Compose. Several replicas share the

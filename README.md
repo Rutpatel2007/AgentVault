@@ -36,7 +36,8 @@ Provider billing alerts arrive after the money is spent. Denial of Wallet puts t
   operator instead of running.
 - **Ledger and evidence**: integer micro-USD accounting, settlement from provider usage, fail-closed handling of every
   failure mode, per-request lifecycle traces, reproducible hashed evidence packages, provenance on every number.
-- **Operators**: accounts with roles, audit log, and the Security Lab console at `/lab`.
+- **Operators**: accounts with roles, TOTP second factor, per-project scope, a hash-chained (tamper-evident) audit
+  log, and the Security Lab console at `/lab`. Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 - **Python SDK** with typed errors and nine runnable examples.
 
 ## Quickstart (no provider key needed)
