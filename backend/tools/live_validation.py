@@ -185,6 +185,17 @@ def _key() -> Optional[str]:
     return _secret("DOW_UPSTREAM_API_KEY") or _secret("GEMINI_API_KEY")
 
 
+def provider_error(body: Any) -> Dict[str, Any]:
+    """error_code and error_status from an error body. Gemini's OpenAI-compatible layer wraps its error in a list
+    ([{"error": {...}}]), which the gateway relays unchanged. The message is never recorded: it can echo request data."""
+    if isinstance(body, list):
+        body = body[0] if body else {}
+    err = body.get("error") if isinstance(body, dict) else None
+    if not isinstance(err, dict):
+        return {"error_code": None, "error_status": None}
+    return {"error_code": err.get("code"), "error_status": err.get("status")}
+
+
 def check_models(base_url: str, key: str, model: str, transport=None) -> Dict[str, Any]:
     """GET {base}/models: free (no tokens). Confirms the key is accepted and the model is served."""
     import httpx
@@ -341,13 +352,14 @@ def run_scenarios(gw: Gateway, key: str, scen: List[Scenario], mock: bool, upstr
                 out["request_id"] = resp.headers.get("X-DoW-Request-Id")
                 out["action"] = resp.headers.get("X-DoW-Action")
                 j = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+                if resp.status_code != 200:
+                    out.update(provider_error(j))
+                    j = {}
                 if resp.status_code == 200:
                     out["response_id"] = j.get("id")
                     out["response_model"] = j.get("model")
                     out["usage"] = j.get("usage")
                     out["content_chars"] = len(((j.get("choices") or [{}])[0].get("message") or {}).get("content") or "")
-                else:
-                    out["error_code"] = (j.get("error") or {}).get("code")
         except httpx.HTTPError as exc:  # never record the exception text: it can carry request data
             out["client_error"] = exc.__class__.__name__
         rid = out.get("request_id")
@@ -392,7 +404,8 @@ def _run_basic(s, c, send, ledger, metering, *_):
           and bool(r.get("provider_response_id")) and r.get("provider_response_id") == o.get("response_id")
           and recomputed == r.get("actual_micros"))
     return {"pass": ok, "requests": [o], "observed": {
-        "http_status": o.get("status"), "usage_in_response": o.get("usage"), "usage_source": r.get("usage_source"),
+        "http_status": o.get("status"), "provider_error_status": o.get("error_status"),
+        "usage_in_response": o.get("usage"), "usage_source": r.get("usage_source"),
         "reserved_usd": _usd(metering, r.get("reserved_micros")), "charged_usd": _usd(metering, r.get("actual_micros")),
         "provider_response_id_matches": r.get("provider_response_id") == o.get("response_id"),
         "served_model": r.get("provider_model"), "pricing_recomputed_matches": recomputed == r.get("actual_micros")}}
