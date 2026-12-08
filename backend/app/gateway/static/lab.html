@@ -71,12 +71,26 @@ select{max-width:100%;min-width:0;text-overflow:ellipsis}
       <form id="loginForm" class="row" style="flex-direction:column;align-items:stretch">
         <input id="u" placeholder="username" autocomplete="username">
         <input id="pw" type="password" placeholder="password" autocomplete="current-password">
+        <input id="totp" inputmode="numeric" placeholder="6-digit code (if two-factor is on)" autocomplete="one-time-code" maxlength="8">
         <button class="b p">Sign in</button>
       </form>
       <p class="mut">Or paste an existing session token or the bootstrap admin token (kept in this tab's
         sessionStorage only):</p>
       <form id="tokForm" class="row"><input id="tok" type="password" placeholder="token" style="flex:1"><button class="b">Use</button></form>
       <p id="loginErr" class="err"></p>
+    </div>
+  </section>
+
+  <section id="mfa">
+    <div class="card" style="max-width:520px">
+      <h2>Set up two-factor sign-in</h2>
+      <p class="mut">This gateway requires a second factor. Add the key below to an authenticator app (Google
+        Authenticator, 1Password, Authy, Microsoft Authenticator), then enter the 6-digit code it shows.</p>
+      <button class="b p" id="mfaStart">Show my setup key</button>
+      <p><code id="mfaSecret" style="word-break:break-all"></code></p>
+      <p class="mut" id="mfaUri" style="word-break:break-all"></p>
+      <form id="mfaForm" class="row"><input id="mfaCode" inputmode="numeric" placeholder="6-digit code" maxlength="8" style="flex:1"><button class="b">Confirm</button></form>
+      <p id="mfaErr" class="err"></p>
     </div>
   </section>
 
@@ -198,15 +212,31 @@ async function api(path, opt = {}) {
   if (!r.ok) throw new Error(`${r.status}: ${typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail ?? body)}`);
   return body;
 }
-function signOut() { token = null; me = null; store.set("dow_token", null); show("login"); $("#who").textContent = ""; }
+function signOut() { token = null; me = null; store.set("dow_token", null); show("login"); $("#who").textContent = ""; $("#nav").innerHTML = ""; }
 
 $("#loginForm").onsubmit = async e => {
   e.preventDefault(); $("#loginErr").textContent = "";
   const r = await fetch("/admin/login", {method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({username: $("#u").value, password: $("#pw").value})});
-  const b = await r.json(); $("#pw").value = "";
-  if (!r.ok) { $("#loginErr").textContent = JSON.stringify(b.detail); return; }
+    body: JSON.stringify({username: $("#u").value, password: $("#pw").value, totp: $("#totp").value.trim() || null})});
+  const b = await r.json();
+  if (!r.ok) {
+    const code = b.detail && b.detail.code;
+    if (code === "mfa_required") { $("#loginErr").textContent = "Enter the 6-digit code from your authenticator app."; $("#totp").focus(); return; }
+    $("#pw").value = ""; $("#totp").value = "";
+    $("#loginErr").textContent = (b.detail && b.detail.message) || JSON.stringify(b.detail); return;
+  }
+  $("#pw").value = ""; $("#totp").value = "";
   useToken(b.token);
+};
+$("#mfaStart").onclick = async () => {
+  $("#mfaErr").textContent = "";
+  try { const s = await api("/admin/mfa/setup", {method: "POST"}); $("#mfaSecret").textContent = s.secret; $("#mfaUri").textContent = s.otpauth_uri; }
+  catch (err) { $("#mfaErr").textContent = err.message; }
+};
+$("#mfaForm").onsubmit = async e => {
+  e.preventDefault(); $("#mfaErr").textContent = "";
+  try { await api("/admin/mfa/enable", {method: "POST", body: JSON.stringify({code: $("#mfaCode").value.trim()})}); $("#mfaCode").value = ""; $("#mfaSecret").textContent = ""; $("#mfaUri").textContent = ""; useToken(token); }
+  catch (err) { $("#mfaErr").textContent = err.message; }
 };
 $("#tokForm").onsubmit = e => { e.preventDefault(); useToken($("#tok").value.trim()); $("#tok").value = ""; };
 
@@ -214,6 +244,11 @@ async function useToken(t) {
   token = t;
   try { me = await api("/admin/me"); } catch (err) { $("#loginErr").textContent = err.message; return; }
   store.set("dow_token", t);
+  if (me.role === "mfa_setup") {
+    $("#who").innerHTML = `${esc(me.name)} · two-factor setup <button class="b" id="out">Sign out</button>`;
+    $("#out").onclick = async () => { try { await api("/admin/logout", {method: "POST"}); } catch (e) {} signOut(); };
+    $("#nav").innerHTML = ""; show("mfa"); return;
+  }
   $("#who").innerHTML = `${esc(me.name)} · ${esc(me.role)} · ${esc(me.auth_method)} <button class="b" id="out">Sign out</button>`;
   $("#out").onclick = async () => { if (me.auth_method === "session") { try { await api("/admin/logout", {method: "POST"}); } catch (e) {} } signOut(); };
   $("#nav").innerHTML = TABS.map(([id, n]) => `<button data-t="${id}">${n}</button>`).join("");
@@ -225,7 +260,7 @@ async function useToken(t) {
 function show(t) {
   document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id === t));
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
-  if (t === "login") return;
+  if (t === "login" || t === "mfa") return;
   tab = t;
   ({monitor: refreshMonitor, attacks: loadSection, failures: loadSection, approvals: loadApprovals, twin: loadTwin,
     ledger: loadLedger, evidence: loadEvidence, runaway: loadSection}[t])(t);

@@ -43,6 +43,9 @@ Checks (errors in every environment unless marked):
 | `DOW_OPERATOR_SESSION_TTL_S` | `28800` | Operator session lifetime |
 | `DOW_LOGIN_RATE_PER_MIN` | `10` | Login attempts per client address per minute (plus the 5-failure account lockout) |
 | `DOW_ADMIN_TOKEN` | unset | Optional break-glass admin bearer token (32+ characters), audited as `bootstrap-admin` |
+| `DOW_ADMIN_TOKEN_AFTER_SETUP` | `0` in production, else `1` | Keep accepting `DOW_ADMIN_TOKEN` after an enabled admin operator exists |
+| `DOW_REQUIRE_MFA` | `1` in production, else `0` | Operators without a confirmed TOTP second factor can only enrol one |
+| `DOW_AUDIT_HMAC_KEY` (or `_FILE`) | unset | Key for the audit log hash chain; keep it out of the database's reach |
 | `GEMINI_API_KEY` | unset | The provider key. The only secret needed for live use |
 | `GEMINI_MODEL` | `gemini-2.5-flash-lite` | Default model of the live validation harness and examples |
 | `DOW_UPSTREAM_BASE_URL` | Gemini OpenAI-compatible endpoint | Any OpenAI-compatible API |
