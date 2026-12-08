@@ -54,6 +54,9 @@ What this release does not do, or does only partly. Read this before relying on 
 - Gateway overhead (receive to forward) was 37 ms p50 unloaded and 123 ms p50 under that load on the same laptop. It
   is mostly Postgres round trips; measure on your own hardware with `tools/load_test.py`.
 - The Security Lab is an operator console, not a multi-tenant customer portal.
+- No automatic deletion of old request records (retention policy). Request records hold metadata only, never prompts
+  or completions; prune them with your own database jobs if you need to.
+- The repository has no software license yet, so others may not use it beyond evaluation until one is published.
 
 ## Out of scope for this release
 

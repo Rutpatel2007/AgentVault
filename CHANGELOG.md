@@ -36,6 +36,11 @@ All notable changes to Denial of Wallet. Versions follow semantic versioning; th
 - Notifications to Slack and signed webhooks for approval requests, held runs, blocked requests, budget warnings and
   overages. They use an outbox with retries, collapse repeats, refuse private destinations by default, and have a
   Notifications tab in the console. See [docs/notifications.md](docs/notifications.md).
+- Release workflow: on a version tag, the full CI, then a multi-architecture image on GitHub Container Registry with an
+  SBOM and a signed build-provenance attestation, plus the SDK wheel on a GitHub Release (PyPI is optional). CI
+  builds and checks the SDK package. See [docs/releasing.md](docs/releasing.md).
+- An evaluation guide for organizations: a pilot plan, security questionnaire answers and the gaps
+  ([docs/enterprise.md](docs/enterprise.md)).
 
 ## 1.0.0-rc1 (2026-12-01)
 

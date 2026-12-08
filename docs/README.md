@@ -27,6 +27,7 @@ reaches the provider. Version 1.0.0-rc1.
 
 | Operating it | |
 |---|---|
+| [Evaluating it](enterprise.md) | For platform, security and finance teams: pilot plan, security questionnaire answers, what is missing |
 | [Production](production.md) | From an empty server to a live gateway: HTTPS, backups, monitoring, checklist |
 | [Operations](operations.md) | Metrics, alerts and their runbook, fail-closed behaviour, retries, prices, capacity |
 | [Deployment](deployment.md) | Production settings, backups, restore and migration rollback |
@@ -37,6 +38,7 @@ reaches the provider. Version 1.0.0-rc1.
 | [Capability audit](AUDIT.md) | What is implemented, tested and validated |
 | [Security review](security-review.md) | The release security review: checks, findings, remaining risk |
 | [Known limitations](known-limitations.md) | What this release does not do |
+| [Releasing](releasing.md) | Version tags, signed multi-architecture images, SDK packages |
 | [Release notes](release-notes-1.0.0-rc1.md) and [final report](reports/final-engineering-report.md) | 1.0.0-rc1 |
 
 Every number the product reports carries a provenance label: `LIVE_PROVIDER` (observed from a real provider),

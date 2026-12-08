@@ -1,0 +1,138 @@
+# Release: on a version tag (v1.0.0, v1.1.0-rc1, ...), after the full CI passes on the tagged commit:
+#   - a multi-architecture image (amd64, arm64) at ghcr.io/<owner>/agentvault:<version>, with an SBOM and a signed
+#     build-provenance attestation (verify with: gh attestation verify oci://ghcr.io/<owner>/agentvault:<version> -R <owner>/AgentVault)
+#   - the Python SDK wheel and source package, checked, attached to a GitHub Release with the changelog
+#   - optionally the SDK on PyPI (trusted publishing; off until the PYPI_PUBLISH variable is "true" and a PyPI
+#     trusted publisher is configured for this workflow and the "pypi" environment)
+#
+# Tag a release:  git tag -a v1.0.0 -m "1.0.0" && git push origin v1.0.0
+# The tag must match the gateway version in backend/app/gateway/__init__.py and the SDK version in
+# sdk/python/pyproject.toml (PEP 440 form), or the release stops before publishing anything.
+name: release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  versions:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+      image: ${{ steps.v.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          gw=$(python3 -c "import re;print(re.search(r'GATEWAY_VERSION = \"(.+)\"', open('backend/app/gateway/__init__.py').read()).group(1))")
+          sdk=$(python3 -c "import tomllib;print(tomllib.load(open('sdk/python/pyproject.toml','rb'))['project']['version'])")
+          pep=$(python3 -c "import re,sys;v=sys.argv[1];print(re.sub(r'-(rc|a|b)(\d+)$', r'\1\2', v))" "$tag")
+          echo "tag=$tag gateway=$gw sdk=$sdk"
+          [ "$tag" = "$gw" ] || { echo "::error::tag $tag does not match GATEWAY_VERSION $gw"; exit 1; }
+          [ "$pep" = "$sdk" ] || { echo "::error::tag $tag does not match the SDK version $sdk"; exit 1; }
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/agentvault" >> "$GITHUB_OUTPUT"  # registry names are lowercase
+          case "$tag" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT";; *) echo "prerelease=false" >> "$GITHUB_OUTPUT";; esac
+
+  image:
+    needs: [ci, versions]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ needs.versions.outputs.image }}
+          tags: |
+            type=raw,value=${{ needs.versions.outputs.version }}
+            type=raw,value=latest,enable=${{ needs.versions.outputs.prerelease == 'false' }}
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: DOW_GIT_COMMIT=${{ github.sha }}
+          sbom: true
+          provenance: mode=max
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ needs.versions.outputs.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  sdk:
+    needs: [ci, versions]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install build twine
+      - run: python -m build sdk/python --outdir dist
+      - run: twine check --strict dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-dist
+          path: dist
+
+  github-release:
+    needs: [versions, image, sdk]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk-dist
+          path: dist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.versions.outputs.version }}
+          PRERELEASE: ${{ needs.versions.outputs.prerelease }}
+        run: |
+          {
+            echo "Image: \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/agentvault:${VERSION}\` (linux/amd64, linux/arm64)"
+            echo
+            echo "See [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/CHANGELOG.md) and the [upgrade steps](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/deployment.md#upgrading)."
+          } > notes.md
+          flag=""; [ "$PRERELEASE" = "true" ] && flag="--prerelease"
+          gh release create "$GITHUB_REF_NAME" dist/* --title "Denial of Wallet $VERSION" --notes-file notes.md $flag
+
+  pypi:
+    needs: [github-release]
+    if: vars.PYPI_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk-dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
