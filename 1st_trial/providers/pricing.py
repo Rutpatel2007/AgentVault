@@ -38,6 +38,11 @@ class ProviderPricingConfig:
             "input_per_1m": 2.00, "output_per_1m": 12.00,
             "long_context_threshold": 200_000, "input_per_1m_long": 4.00, "output_per_1m_long": 18.00,
         },
+        # Verified 2026-12-08 against https://aistudio.google.com/docs/pricing (Standard, text).
+        "gemini-3.5-flash-lite": {
+            "input_per_1m": 0.30,
+            "output_per_1m": 2.50
+        },
         # Planning alias used by the Digital Twin simulator; priced as gemini-3.1-pro-preview.
         "gemini-3.1-pro": {
             "input_per_1m": 2.00, "output_per_1m": 12.00,
@@ -66,6 +71,7 @@ class ProviderPricingConfig:
         "gemini-2.5-flash-lite": {"capability": 0.78, "display_name": "Flash Lite"},
         "gemini-2.5-flash": {"capability": 0.90, "display_name": "Flash"},
         "gemini-2.5-pro": {"capability": 0.95, "display_name": "2.5 Pro"},
+        "gemini-3.5-flash-lite": {"capability": 0.85, "display_name": "3.5 Flash Lite"},
         "gemini-3.1-pro-preview": {"capability": 0.97, "display_name": "Pro"},
         "gemini-3.1-pro": {"capability": 0.97, "display_name": "Pro"},
     }
