@@ -288,4 +288,5 @@ Ready
 
 ## Other
 
+- `GET /admin/audit/verify`
 - `GET /admin/held-runs`
