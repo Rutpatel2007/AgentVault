@@ -52,8 +52,9 @@ Then follow [docs/quickstart.md](docs/quickstart.md). For live use, set `GEMINI_
 
 ## Status
 
-Version **1.0.0-rc1**. All behaviour is tested against a built-in mock provider on SQLite and PostgreSQL. **It has not
-been validated against a live provider yet**; see [docs/gemini.md](docs/gemini.md) for what that run must confirm. No
+Version **1.0.0-rc1**. All behaviour is tested against a built-in mock provider on SQLite and PostgreSQL. **Live
+validation against Gemini is partly done**: the safe tier ran on 2026-12-08 with real requests and its charges
+re-computed exactly; streaming, reasoning and concurrency still need live passes. See [docs/gemini.md](docs/gemini.md). No
 formal security audit has been done. See [docs/AUDIT.md](docs/AUDIT.md) for the capability matrix.
 
 ## Documentation

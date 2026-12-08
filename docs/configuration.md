@@ -72,5 +72,12 @@ re-check them, and override or add models with a `DOW_PRICING_FILE`, for example
                               "long_context_threshold": 200000, "input_per_1m_long": 1.00, "output_per_1m_long": 4.50}}}
 ```
 
+An announced price change can be entered ahead of time. From the `from` date (UTC) on, its rates replace the entry's:
+
+```json
+{"llm_pricing": {"gemini-3.6-flash": {"input_per_1m": 0.75, "output_per_1m": 3.75,
+                                      "price_changes": [{"from": "2027-01-01", "input_per_1m": 1.50, "output_per_1m": 7.50}]}}}
+```
+
 Project policy (budgets, limits, interventions) is not environment configuration: it is stored per project and
 changed through the admin API or CLI, and every change is audited. See [budget policies](budget-policies.md).
