@@ -57,10 +57,42 @@ async def _deny(who: Actor, action: str, target: Optional[str] = None):
     raise HTTPException(403, f"Role '{who.role}' may not {action}")
 
 
+# Path parameters that name an object owned by one project, and the table that says which.
+_OWNED_BY = {"key_id": "api_keys", "approval_id": "approvals", "request_id": "requests"}
+# Routes a project-scoped operator may call without a project in the path; each filters its own results.
+_SCOPED_LISTS = {("GET", "/admin/projects")}
+
+
+def _owning_project(request: Request) -> Optional[str]:
+    params = request.path_params
+    if params.get("project_id"):
+        return params["project_id"]
+    for name, table in _OWNED_BY.items():
+        if params.get(name):
+            from sqlalchemy import select
+            from app.gateway import db as gwdb
+            t = getattr(gwdb, table)
+            with ledger.engine.connect() as conn:
+                row = conn.execute(select(t.c.project_id).where(t.c.id == params[name])).first()
+            return row[0] if row else None
+    return None
+
+
 def require_role(role: str):
     async def dep(request: Request, who: Actor = Depends(identify)) -> Actor:
         if not who.can(role):
             await _deny(who, f"{request.method} {request.url.path}", None)
+        if who.project_ids is not None:
+            # A project-scoped operator acts only inside its projects; anything spanning projects is refused.
+            route = getattr(request.scope.get("route"), "path", request.url.path)
+            if (request.method, route) not in _SCOPED_LISTS:
+                pid = await anyio.to_thread.run_sync(_owning_project, request)
+                if not who.sees(pid):
+                    await anyio.to_thread.run_sync(lambda: ledger.audit(
+                        None, who, "auth.denied", pid, {"attempted": f"{request.method} {request.url.path}",
+                                                         "reason": "outside_project_scope"}))
+                    # 404, not 403: a scoped operator does not learn which other projects or objects exist
+                    raise HTTPException(404, "Not found")
         return who
     return dep
 
@@ -518,6 +550,7 @@ class OperatorIn(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
     role: Literal["viewer", "operator", "admin"]
     display_name: Optional[str] = Field(default=None, max_length=200)
+    project_ids: Optional[List[str]] = Field(default=None, max_length=1000)  # null: every project
 
 
 class OperatorPatch(BaseModel):
@@ -525,10 +558,11 @@ class OperatorPatch(BaseModel):
     disabled: Optional[bool] = None
     password: Optional[str] = Field(default=None, max_length=1024)
     mfa_reset: bool = False
+    project_ids: Optional[List[str]] = Field(default=None, max_length=1000)  # send null to give every project
 
 
 def _operator_error(exc: OperatorError):
-    status = {"invalid_login": 401, "mfa_required": 401, "locked": 429, "not_found": 404, "exists": 409,
+    status = {"unknown_project": 404, "invalid_login": 401, "mfa_required": 401, "locked": 429, "not_found": 404, "exists": 409,
               "mfa_already_enabled": 409}.get(exc.code, 400)
     raise HTTPException(status, {"code": exc.code, "message": str(exc)})
 
@@ -583,7 +617,7 @@ async def list_operators(who: Actor = Depends(require_role("admin"))):
 async def create_operator(body: OperatorIn, who: Actor = Depends(require_role("admin"))):
     try:
         return await anyio.to_thread.run_sync(lambda: operators.create_operator(
-            body.username, body.password, body.role, who, body.display_name))
+            body.username, body.password, body.role, who, body.display_name, body.project_ids))
     except OperatorError as exc:
         _operator_error(exc)
 
@@ -592,7 +626,8 @@ async def create_operator(body: OperatorIn, who: Actor = Depends(require_role("a
 async def patch_operator(operator_id: str, body: OperatorPatch, who: Actor = Depends(require_role("admin"))):
     try:
         return await anyio.to_thread.run_sync(lambda: operators.update_operator(
-            operator_id, who, body.role, body.disabled, body.password, body.mfa_reset))
+            operator_id, who, body.role, body.disabled, body.password, body.mfa_reset,
+            body.project_ids if "project_ids" in body.model_fields_set else ...))
     except OperatorError as exc:
         _operator_error(exc)
 
@@ -603,10 +638,11 @@ async def list_projects(limit: int = 200, who: Actor = Depends(require_role("vie
     def _do():
         from sqlalchemy import select
         from app.gateway.db import projects
+        q = select(projects.c.id, projects.c.name, projects.c.status, projects.c.provider_mode, projects.c.created_at)
+        if who.project_ids is not None:
+            q = q.where(projects.c.id.in_(list(who.project_ids)))
         with ledger.engine.connect() as conn:
-            rows = conn.execute(select(projects.c.id, projects.c.name, projects.c.status, projects.c.provider_mode,
-                                       projects.c.created_at).order_by(projects.c.created_at.desc())
-                                .limit(min(limit, 1000))).mappings().all()
+            rows = conn.execute(q.order_by(projects.c.created_at.desc()).limit(min(limit, 1000))).mappings().all()
         return [dict(r) for r in rows]
     return {"projects": await anyio.to_thread.run_sync(_do)}
 
