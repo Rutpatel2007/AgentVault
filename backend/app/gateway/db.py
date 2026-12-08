@@ -197,7 +197,19 @@ audit_events = Table(
     Column("actor_id", String(40), nullable=True),  # operator id (null for the bootstrap token / CLI)
     Column("actor_role", String(20), nullable=True),  # viewer | operator | admin
     Column("auth_method", String(20), nullable=True),  # session | bootstrap_token | local_cli
+    # Migration 0012: hash chain (app.gateway.audit_chain). Null on events written before it.
+    Column("seq", BigInteger, nullable=True, unique=True),
+    Column("prev_hash", String(64), nullable=True),
+    Column("hash", String(64), nullable=True),
     Index("ix_dow_audit_project_created", "project_id", "created_at"),
+)
+
+# One row (id=1): the last chained audit event's seq and hash. Writers update it first, which serializes them.
+audit_head = Table(
+    "dow_audit_head", metadata,
+    Column("id", Integer, primary_key=True),
+    Column("seq", BigInteger, nullable=False),
+    Column("hash", String(64), nullable=False),
 )
 
 operators = Table(

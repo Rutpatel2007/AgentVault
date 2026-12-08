@@ -319,6 +319,12 @@ async def audit_log(project_id: str, limit: int = 100, who: Actor = Depends(requ
     return {"events": rows}
 
 
+@router.get("/audit/verify")
+async def audit_verify(who: Actor = Depends(require_role("admin"))):
+    """Re-computes the audit log's hash chain. ok=false names the first event that was changed or removed."""
+    return await anyio.to_thread.run_sync(ledger.verify_audit_chain)
+
+
 @router.get("/projects/{project_id}/reconciliation")
 async def reconciliation(project_id: str, who: Actor = Depends(require_role("viewer"))):
     if not await anyio.to_thread.run_sync(ledger.get_project, project_id):
