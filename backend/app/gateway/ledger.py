@@ -17,7 +17,7 @@ import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.engine import Connection, Engine
@@ -547,7 +547,7 @@ class Ledger:
         if project_id:
             conds.append(reservations.c.project_id == project_id)
         with self.engine.connect() as conn:
-            stale = conn.execute(select(reservations.c.id).where(and_(*conds))).scalars().all()
+            stale: Sequence[Any] = conn.execute(select(reservations.c.id).where(and_(*conds))).scalars().all()
         count = 0
         for rid in stale:
             with self.engine.begin() as conn:
@@ -894,7 +894,7 @@ class Ledger:
                                       func.coalesce(func.sum(requests.c.overage_micros), 0))
                                .where(requests.c.project_id == project_id)
                                .group_by(requests.c.status, requests.c.usage_source)).all()
-            versions = conn.execute(select(requests.c.pricing).where(and_(
+            versions: Sequence[Any] = conn.execute(select(requests.c.pricing).where(and_(
                 requests.c.project_id == project_id, requests.c.pricing.isnot(None)))
                 .order_by(requests.c.created_at.desc()).limit(5000)).scalars().all()
         by_status = {s: {"count": c, "reserved_micros": int(amt), "charged_micros": int(act)} for s, c, amt, act in res}

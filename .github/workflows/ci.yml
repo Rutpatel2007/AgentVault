@@ -91,14 +91,13 @@ jobs:
   sdk:
     name: SDK package (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
+    # The official python images, because setup-python has no 3.9 build for current Ubuntu runners.
+    container: python:${{ matrix.python }}-slim
     strategy:
       matrix:
         python: ["3.9", "3.13"]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
       - name: Install the SDK on its own (no gateway dependencies)
         run: pip install ./sdk/python
       - name: Import and compile examples
