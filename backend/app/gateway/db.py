@@ -230,6 +230,8 @@ operators = Table(
     Column("totp_secret", String(64), nullable=True),
     Column("totp_enabled", Boolean, nullable=False, server_default=false()),
     Column("totp_last_step", BigInteger, nullable=True),  # last accepted time step: codes cannot be replayed
+    # Migration 0014: projects this operator may see and act on (JSON list); null = every project
+    Column("project_ids", JSON, nullable=True),
 )
 
 operator_sessions = Table(

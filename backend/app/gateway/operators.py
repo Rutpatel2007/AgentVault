@@ -88,17 +88,24 @@ class Actor(str):
     role: str
     method: str
     operator_id: Optional[str]
+    project_ids: Optional[Tuple[str, ...]]  # None: every project
 
-    def __new__(cls, name: str, role: str, method: str, operator_id: Optional[str] = None):
+    def __new__(cls, name: str, role: str, method: str, operator_id: Optional[str] = None,
+                project_ids: Optional[List[str]] = None):
         obj = super().__new__(cls, name)
         obj.role, obj.method, obj.operator_id = role, method, operator_id
+        obj.project_ids = tuple(project_ids) if project_ids is not None else None
         return obj
+
+    def sees(self, project_id: Optional[str]) -> bool:
+        return self.project_ids is None or (project_id is not None and project_id in self.project_ids)
 
     def can(self, role: str) -> bool:
         return ROLE_RANK.get(self.role, -1) >= ROLE_RANK[role]
 
     def view(self) -> Dict[str, Any]:
-        return {"name": str(self), "role": self.role, "auth_method": self.method, "operator_id": self.operator_id}
+        return {"name": str(self), "role": self.role, "auth_method": self.method, "operator_id": self.operator_id,
+                "project_ids": list(self.project_ids) if self.project_ids is not None else None}
 
 
 class OperatorError(Exception):
@@ -155,22 +162,37 @@ def operator_view(o: Dict[str, Any]) -> Dict[str, Any]:
     return {k: v for k, v in o.items() if k not in ("password_hash", "totp_secret", "totp_last_step")}
 
 
+def _check_projects(project_ids: Optional[List[str]]) -> Optional[List[str]]:
+    if project_ids is None:
+        return None
+    from app.gateway.db import projects
+    ids = sorted(set(project_ids))
+    with ledger.engine.connect() as conn:
+        found = {r[0] for r in conn.execute(select(projects.c.id).where(projects.c.id.in_(ids)))} if ids else set()
+    missing = [p for p in ids if p not in found]
+    if missing:
+        raise OperatorError("unknown_project", f"Unknown project(s): {', '.join(missing)}")
+    return ids
+
+
 def create_operator(username: str, password: str, role: str, created_by: str,
-                    display_name: Optional[str] = None) -> Dict[str, Any]:
+                    display_name: Optional[str] = None, project_ids: Optional[List[str]] = None) -> Dict[str, Any]:
     username = (username or "").strip().lower()
     if not USERNAME_RE.match(username) or username in RESERVED_NAMES:
         raise OperatorError("invalid_username", "Username must be 3-64 characters of a-z 0-9 . _ - and not reserved")
     if role not in ROLES:
         raise OperatorError("invalid_role", f"Role must be one of {', '.join(ROLES)}")
     _check_password(password)
+    scope = _check_projects(project_ids)
     row: Dict[str, Any] = {"id": new_id("op"), "username": username, "display_name": display_name, "role": role,
            "password_hash": hash_password(password), "disabled": False, "failed_logins": 0,
-           "created_by": str(created_by)[:200], "created_at": utcnow()}
+           "created_by": str(created_by)[:200], "created_at": utcnow(), "project_ids": scope}
     with ledger.engine.begin() as conn:
         if conn.execute(select(operators.c.id).where(operators.c.username == username)).first():
             raise OperatorError("exists", f"Operator '{username}' already exists")
         conn.execute(operators.insert().values(**row))
-        ledger._audit(conn, None, created_by, "operator.created", row["id"], {"username": username, "role": role})
+        ledger._audit(conn, None, created_by, "operator.created", row["id"],
+                      {"username": username, "role": role, "project_ids": scope})
     return operator_view(row)
 
 
@@ -187,8 +209,12 @@ def list_operators() -> List[Dict[str, Any]]:
 
 
 def update_operator(operator_id: str, actor: str, role: Optional[str] = None, disabled: Optional[bool] = None,
-                    password: Optional[str] = None, mfa_reset: bool = False) -> Dict[str, Any]:
+                    password: Optional[str] = None, mfa_reset: bool = False,
+                    project_ids: Any = ...) -> Dict[str, Any]:
+    """project_ids: a list scopes the operator to those projects, None gives every project, ... leaves it."""
     values: Dict[str, Any] = {}
+    if project_ids is not ...:
+        values["project_ids"] = _check_projects(project_ids)
     if mfa_reset:
         values.update(totp_secret=None, totp_enabled=False, totp_last_step=None)
     if role is not None:
@@ -216,7 +242,9 @@ def update_operator(operator_id: str, actor: str, role: Optional[str] = None, di
         ledger._audit(conn, None, actor, "operator.updated", operator_id,
                       {k: v for k, v in {"role": role, "disabled": disabled,
                                          "password_reset": True if password is not None else None,
-                                         "mfa_reset": True if mfa_reset else None}.items()
+                                         "mfa_reset": True if mfa_reset else None,
+                                         "project_ids": values["project_ids"] if "project_ids" in values else None,
+                                         "scope_changed": True if "project_ids" in values else None}.items()
                        if v is not None})
     return operator_view(get_operator(operator_id))
 
@@ -279,7 +307,7 @@ def authenticate_session(token: str) -> Optional[Actor]:
     now = utcnow()
     with ledger.engine.connect() as conn:
         row = conn.execute(select(operator_sessions, operators.c.username, operators.c.role, operators.c.disabled,
-                                  operators.c.totp_enabled)
+                                  operators.c.totp_enabled, operators.c.project_ids)
                            .join(operators, operators.c.id == operator_sessions.c.operator_id)
                            .where(operator_sessions.c.token_hash == _token_hash(token))).mappings().first()
     if not row or row["revoked_at"] is not None or row["disabled"]:
@@ -292,8 +320,8 @@ def authenticate_session(token: str) -> Optional[Actor]:
         return None
     from app.gateway.config import get_settings
     if get_settings().require_mfa and not row["totp_enabled"]:
-        return Actor(row["username"], MFA_SETUP_ROLE, "session", row["operator_id"])
-    return Actor(row["username"], row["role"], "session", row["operator_id"])
+        return Actor(row["username"], MFA_SETUP_ROLE, "session", row["operator_id"], row["project_ids"])
+    return Actor(row["username"], row["role"], "session", row["operator_id"], row["project_ids"])
 
 
 def mfa_setup(actor: Actor) -> Dict[str, Any]:

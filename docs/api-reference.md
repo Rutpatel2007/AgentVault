@@ -84,7 +84,7 @@ List Operators
 
 Create Operator
 
-Body: `username`: string (required); `password`: string (required); `role`: string (required); `display_name`: string
+Body: `username`: string (required); `password`: string (required); `role`: string (required); `display_name`: string; `project_ids`: array
 
 ### `PATCH /admin/operators/{operator_id}`
 
@@ -92,7 +92,7 @@ Patch Operator
 
 Parameters: `operator_id` (path)
 
-Body: `role`: string; `disabled`: boolean; `password`: string; `mfa_reset`: boolean
+Body: `role`: string; `disabled`: boolean; `password`: string; `mfa_reset`: boolean; `project_ids`: array
 
 ## Admin: projects, keys, budgets
 
