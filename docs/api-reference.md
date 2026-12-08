@@ -66,7 +66,7 @@ Authentication: none (username + password).
 
 Login
 
-Body: `username`: string (required); `password`: string (required)
+Body: `username`: string (required); `password`: string (required); `totp`: string
 
 ### `POST /admin/logout`
 
@@ -92,7 +92,7 @@ Patch Operator
 
 Parameters: `operator_id` (path)
 
-Body: `role`: string; `disabled`: boolean; `password`: string
+Body: `role`: string; `disabled`: boolean; `password`: string; `mfa_reset`: boolean
 
 ## Admin: projects, keys, budgets
 
@@ -290,3 +290,5 @@ Ready
 
 - `GET /admin/audit/verify`
 - `GET /admin/held-runs`
+- `POST /admin/mfa/enable`
+- `POST /admin/mfa/setup`

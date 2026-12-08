@@ -51,7 +51,9 @@ def test_every_admin_route_requires_credentials(client, gw):
 def test_every_mutating_admin_route_refuses_a_viewer(client, gw):
     p, _ = make_project()
     viewer = login_as(client, "audit-viewer", "viewer")
-    exempt = {("POST", "/admin/login"), ("POST", "/admin/logout")}  # a viewer may end its own session
+    # a viewer may end its own session and enrol its own second factor
+    exempt = {("POST", "/admin/login"), ("POST", "/admin/logout"), ("POST", "/admin/mfa/setup"),
+              ("POST", "/admin/mfa/enable")}
     for m, path in _routes():
         if not path.startswith("/admin") or m == "GET" or (m, path) in exempt:
             continue
