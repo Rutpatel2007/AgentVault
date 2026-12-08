@@ -107,8 +107,30 @@ class DigitalTwinFacade:
         return EconomicLedger().record_event(event)
 
     @staticmethod
+    def get_session(execution_id: str) -> Optional[ExecutionSession]:
+        return RuntimeEconomicFirewall().get_session(execution_id)
+
+    @staticmethod
     def get_ledger_state(execution_id: str) -> Dict[str, Any]:
         firewall = RuntimeEconomicFirewall()
         session = firewall.get_session(execution_id)
         max_budget = session.selected_plan.estimated_cost if session else 0.0
-        return firewall.ledger.get_summary(execution_id, max_budget=max_budget)
+        summary = firewall.ledger.get_summary(execution_id, max_budget=max_budget)
+        if session is None:
+            return summary
+        plan = session.selected_plan
+        deviation = None
+        if plan.expected_steps and summary["total_steps"]:
+            expected_so_far = plan.estimated_cost * min(1.0, summary["total_steps"] / plan.expected_steps)
+            if expected_so_far > 0:
+                deviation = round((summary["actual_cost"] - expected_so_far) / expected_so_far * 100, 1)
+        return {
+            **summary,
+            "status": session.status,
+            "plan_name": plan.plan_name,
+            "selected_model": plan.selected_model,
+            "predicted_cost": plan.estimated_cost,
+            "predicted_cost_range": {"lower": plan.cost_range_lower, "upper": plan.cost_range_upper},
+            "expected_steps": plan.expected_steps,
+            "trajectory_deviation_percent": deviation,
+        }

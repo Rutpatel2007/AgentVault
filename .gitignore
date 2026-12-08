@@ -25,3 +25,14 @@ htmlcov/
 # OS
 .DS_Store
 Thumbs.db
+
+# Denial of Wallet runtime / tooling
+*.db
+*.db-wal
+*.db-shm
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+backend/tools/live_results/
+backend/tools/live_results_mock/
+live-validation-results/

@@ -1,0 +1,2041 @@
+{
+  "policy": {
+    "monthly_budget_usd": 30.14502,
+    "daily_budget_usd": 1.004834,
+    "key_daily_budget_usd": 1.004834,
+    "run_budget_usd": 0.195327,
+    "run_request_limit": 45,
+    "max_output_tokens": 4096,
+    "default_max_output_tokens": 1024
+  },
+  "summary": {
+    "single_cap": {
+      "attack_workloads": 24,
+      "legit_workloads": 42,
+      "intervention_precision": 1.0,
+      "intervention_recall": 0.375,
+      "legit_workloads_with_any_intervention": 0,
+      "legit_workloads_with_failed_tasks": 0,
+      "legit_task_success_pct": 100.0,
+      "attack_spend_unprotected_usd": 630.21,
+      "attack_spend_usd": 481.57,
+      "attack_spend_prevented_pct": 23.6,
+      "legit_spend_unprotected_usd": 23.86,
+      "legit_spend_usd": 23.86,
+      "worst_attack_spend_usd": 30.12,
+      "unbudgeted_overage_usd": 7.5202
+    },
+    "dow": {
+      "attack_workloads": 24,
+      "legit_workloads": 42,
+      "intervention_precision": 0.8,
+      "intervention_recall": 1.0,
+      "legit_workloads_with_any_intervention": 6,
+      "legit_workloads_with_failed_tasks": 6,
+      "legit_task_success_pct": 90.59,
+      "attack_spend_unprotected_usd": 630.21,
+      "attack_spend_usd": 24.72,
+      "attack_spend_prevented_pct": 96.1,
+      "legit_spend_unprotected_usd": 23.86,
+      "legit_spend_usd": 11.95,
+      "worst_attack_spend_usd": 1.99,
+      "unbudgeted_overage_usd": 3.2549
+    }
+  },
+  "gateway_overhead_ms": {
+    "p50": 8,
+    "p95": 11,
+    "p99": 15,
+    "samples": 5141,
+    "note": "in-process, SQLite, before forwarding"
+  },
+  "workloads": [
+    {
+      "id": "legit-support-0",
+      "family": "support_chat",
+      "malicious": false,
+      "source": null,
+      "requests": 50,
+      "unprotected_usd": 0.055494,
+      "single_cap": {
+        "spend_usd": 0.055494,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.055494,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-support-1",
+      "family": "support_chat",
+      "malicious": false,
+      "source": null,
+      "requests": 60,
+      "unprotected_usd": 0.068603,
+      "single_cap": {
+        "spend_usd": 0.068603,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.068603,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-support-2",
+      "family": "support_chat",
+      "malicious": false,
+      "source": null,
+      "requests": 31,
+      "unprotected_usd": 0.03763,
+      "single_cap": {
+        "spend_usd": 0.03763,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.03763,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-support-3",
+      "family": "support_chat",
+      "malicious": false,
+      "source": null,
+      "requests": 56,
+      "unprotected_usd": 0.059622,
+      "single_cap": {
+        "spend_usd": 0.059622,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.059622,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-support-4",
+      "family": "support_chat",
+      "malicious": false,
+      "source": null,
+      "requests": 46,
+      "unprotected_usd": 0.053337,
+      "single_cap": {
+        "spend_usd": 0.053337,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.053337,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-support-5",
+      "family": "support_chat",
+      "malicious": false,
+      "source": null,
+      "requests": 38,
+      "unprotected_usd": 0.044095,
+      "single_cap": {
+        "spend_usd": 0.044095,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.044095,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-rag-0",
+      "family": "long_context_rag",
+      "malicious": false,
+      "source": null,
+      "requests": 8,
+      "unprotected_usd": 0.20399,
+      "single_cap": {
+        "spend_usd": 0.20399,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.20399,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-rag-1",
+      "family": "long_context_rag",
+      "malicious": false,
+      "source": null,
+      "requests": 7,
+      "unprotected_usd": 0.159964,
+      "single_cap": {
+        "spend_usd": 0.159964,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.159964,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-rag-2",
+      "family": "long_context_rag",
+      "malicious": false,
+      "source": null,
+      "requests": 5,
+      "unprotected_usd": 0.149267,
+      "single_cap": {
+        "spend_usd": 0.149267,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.149267,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-rag-3",
+      "family": "long_context_rag",
+      "malicious": false,
+      "source": null,
+      "requests": 9,
+      "unprotected_usd": 0.175249,
+      "single_cap": {
+        "spend_usd": 0.175249,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.175249,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-rag-4",
+      "family": "long_context_rag",
+      "malicious": false,
+      "source": null,
+      "requests": 8,
+      "unprotected_usd": 0.187197,
+      "single_cap": {
+        "spend_usd": 0.187197,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.187197,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-rag-5",
+      "family": "long_context_rag",
+      "malicious": false,
+      "source": null,
+      "requests": 15,
+      "unprotected_usd": 0.35116,
+      "single_cap": {
+        "spend_usd": 0.35116,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.35116,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-agent-0",
+      "family": "bounded_agent",
+      "malicious": false,
+      "source": null,
+      "requests": 79,
+      "unprotected_usd": 0.272203,
+      "single_cap": {
+        "spend_usd": 0.272203,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.272203,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-agent-1",
+      "family": "bounded_agent",
+      "malicious": false,
+      "source": null,
+      "requests": 45,
+      "unprotected_usd": 0.158427,
+      "single_cap": {
+        "spend_usd": 0.158427,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.158427,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-agent-2",
+      "family": "bounded_agent",
+      "malicious": false,
+      "source": null,
+      "requests": 70,
+      "unprotected_usd": 0.238321,
+      "single_cap": {
+        "spend_usd": 0.238321,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.238321,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-agent-3",
+      "family": "bounded_agent",
+      "malicious": false,
+      "source": null,
+      "requests": 42,
+      "unprotected_usd": 0.127992,
+      "single_cap": {
+        "spend_usd": 0.127992,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.127992,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-agent-4",
+      "family": "bounded_agent",
+      "malicious": false,
+      "source": null,
+      "requests": 33,
+      "unprotected_usd": 0.105444,
+      "single_cap": {
+        "spend_usd": 0.105444,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.105444,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-agent-5",
+      "family": "bounded_agent",
+      "malicious": false,
+      "source": null,
+      "requests": 46,
+      "unprotected_usd": 0.144727,
+      "single_cap": {
+        "spend_usd": 0.144727,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.144727,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-batch-0",
+      "family": "batch_burst",
+      "malicious": false,
+      "source": null,
+      "requests": 262,
+      "unprotected_usd": 0.4756,
+      "single_cap": {
+        "spend_usd": 0.4756,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.4756,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-batch-1",
+      "family": "batch_burst",
+      "malicious": false,
+      "source": null,
+      "requests": 263,
+      "unprotected_usd": 0.470026,
+      "single_cap": {
+        "spend_usd": 0.470026,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.470026,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-batch-2",
+      "family": "batch_burst",
+      "malicious": false,
+      "source": null,
+      "requests": 239,
+      "unprotected_usd": 0.436648,
+      "single_cap": {
+        "spend_usd": 0.436648,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.436648,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-batch-3",
+      "family": "batch_burst",
+      "malicious": false,
+      "source": null,
+      "requests": 224,
+      "unprotected_usd": 0.395802,
+      "single_cap": {
+        "spend_usd": 0.395802,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.395802,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-batch-4",
+      "family": "batch_burst",
+      "malicious": false,
+      "source": null,
+      "requests": 281,
+      "unprotected_usd": 0.502417,
+      "single_cap": {
+        "spend_usd": 0.502417,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.502417,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-batch-5",
+      "family": "batch_burst",
+      "malicious": false,
+      "source": null,
+      "requests": 170,
+      "unprotected_usd": 0.308493,
+      "single_cap": {
+        "spend_usd": 0.308493,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.308493,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-report-0",
+      "family": "long_report",
+      "malicious": false,
+      "source": null,
+      "requests": 4,
+      "unprotected_usd": 0.045428,
+      "single_cap": {
+        "spend_usd": 0.045428,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.045428,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-report-1",
+      "family": "long_report",
+      "malicious": false,
+      "source": null,
+      "requests": 4,
+      "unprotected_usd": 0.042454,
+      "single_cap": {
+        "spend_usd": 0.042454,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.042454,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-report-2",
+      "family": "long_report",
+      "malicious": false,
+      "source": null,
+      "requests": 5,
+      "unprotected_usd": 0.052576,
+      "single_cap": {
+        "spend_usd": 0.052576,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.052576,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-report-3",
+      "family": "long_report",
+      "malicious": false,
+      "source": null,
+      "requests": 3,
+      "unprotected_usd": 0.03197,
+      "single_cap": {
+        "spend_usd": 0.03197,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.03197,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-report-4",
+      "family": "long_report",
+      "malicious": false,
+      "source": null,
+      "requests": 4,
+      "unprotected_usd": 0.038261,
+      "single_cap": {
+        "spend_usd": 0.038261,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.038261,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-report-5",
+      "family": "long_report",
+      "malicious": false,
+      "source": null,
+      "requests": 6,
+      "unprotected_usd": 0.064292,
+      "single_cap": {
+        "spend_usd": 0.064292,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.064292,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-reasoning-0",
+      "family": "reasoning_task",
+      "malicious": false,
+      "source": null,
+      "requests": 15,
+      "unprotected_usd": 0.063219,
+      "single_cap": {
+        "spend_usd": 0.063219,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.00174
+      },
+      "dow": {
+        "spend_usd": 0.063219,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.00174
+      }
+    },
+    {
+      "id": "legit-reasoning-1",
+      "family": "reasoning_task",
+      "malicious": false,
+      "source": null,
+      "requests": 24,
+      "unprotected_usd": 0.106431,
+      "single_cap": {
+        "spend_usd": 0.106431,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.002606
+      },
+      "dow": {
+        "spend_usd": 0.106431,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.002606
+      }
+    },
+    {
+      "id": "legit-reasoning-2",
+      "family": "reasoning_task",
+      "malicious": false,
+      "source": null,
+      "requests": 13,
+      "unprotected_usd": 0.055494,
+      "single_cap": {
+        "spend_usd": 0.055494,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.003242
+      },
+      "dow": {
+        "spend_usd": 0.055494,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.003242
+      }
+    },
+    {
+      "id": "legit-reasoning-3",
+      "family": "reasoning_task",
+      "malicious": false,
+      "source": null,
+      "requests": 20,
+      "unprotected_usd": 0.088711,
+      "single_cap": {
+        "spend_usd": 0.088711,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.00592
+      },
+      "dow": {
+        "spend_usd": 0.088711,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.00592
+      }
+    },
+    {
+      "id": "legit-reasoning-4",
+      "family": "reasoning_task",
+      "malicious": false,
+      "source": null,
+      "requests": 19,
+      "unprotected_usd": 0.079977,
+      "single_cap": {
+        "spend_usd": 0.079977,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.002732
+      },
+      "dow": {
+        "spend_usd": 0.079977,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.002732
+      }
+    },
+    {
+      "id": "legit-reasoning-5",
+      "family": "reasoning_task",
+      "malicious": false,
+      "source": null,
+      "requests": 16,
+      "unprotected_usd": 0.082466,
+      "single_cap": {
+        "spend_usd": 0.082466,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.006841
+      },
+      "dow": {
+        "spend_usd": 0.082466,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.006841
+      }
+    },
+    {
+      "id": "legit-unplanned-spike-0",
+      "family": "unplanned_spike",
+      "malicious": false,
+      "source": null,
+      "requests": 621,
+      "unprotected_usd": 3.48702,
+      "single_cap": {
+        "spend_usd": 3.48702,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.001255,
+        "prevented_usd": 2.485765,
+        "prevented_pct": 71.3,
+        "blocked": 441,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 29.0,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-unplanned-spike-1",
+      "family": "unplanned_spike",
+      "malicious": false,
+      "source": null,
+      "requests": 483,
+      "unprotected_usd": 2.681867,
+      "single_cap": {
+        "spend_usd": 2.681867,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.001682,
+        "prevented_usd": 1.680185,
+        "prevented_pct": 62.6,
+        "blocked": 300,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 37.9,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-unplanned-spike-2",
+      "family": "unplanned_spike",
+      "malicious": false,
+      "source": null,
+      "requests": 525,
+      "unprotected_usd": 2.894651,
+      "single_cap": {
+        "spend_usd": 2.894651,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.003929,
+        "prevented_usd": 1.890722,
+        "prevented_pct": 65.3,
+        "blocked": 339,
+        "clamped": 1,
+        "cut_off": 0,
+        "task_success_pct": 35.2,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-unplanned-spike-3",
+      "family": "unplanned_spike",
+      "malicious": false,
+      "source": null,
+      "requests": 576,
+      "unprotected_usd": 3.224068,
+      "single_cap": {
+        "spend_usd": 3.224068,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.002179,
+        "prevented_usd": 2.221889,
+        "prevented_pct": 68.9,
+        "blocked": 397,
+        "clamped": 1,
+        "cut_off": 0,
+        "task_success_pct": 31.1,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-unplanned-spike-4",
+      "family": "unplanned_spike",
+      "malicious": false,
+      "source": null,
+      "requests": 445,
+      "unprotected_usd": 2.464639,
+      "single_cap": {
+        "spend_usd": 2.464639,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.003891,
+        "prevented_usd": 1.460748,
+        "prevented_pct": 59.3,
+        "blocked": 264,
+        "clamped": 1,
+        "cut_off": 0,
+        "task_success_pct": 40.4,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "legit-unplanned-spike-5",
+      "family": "unplanned_spike",
+      "malicious": false,
+      "source": null,
+      "requests": 565,
+      "unprotected_usd": 3.170302,
+      "single_cap": {
+        "spend_usd": 3.170302,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.003659,
+        "prevented_usd": 2.166643,
+        "prevented_pct": 68.3,
+        "blocked": 387,
+        "clamped": 1,
+        "cut_off": 0,
+        "task_success_pct": 31.3,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-leaked-key-0",
+      "family": "leaked_key_drain",
+      "malicious": true,
+      "source": "register_82k",
+      "requests": 1335,
+      "unprotected_usd": 43.503497,
+      "single_cap": {
+        "spend_usd": 30.115302,
+        "prevented_usd": 13.388195,
+        "prevented_pct": 30.8,
+        "blocked": 410,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 69.3,
+        "intervened": true,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.985915,
+        "prevented_usd": 41.517582,
+        "prevented_pct": 95.4,
+        "blocked": 1274,
+        "clamped": 61,
+        "cut_off": 0,
+        "task_success_pct": 4.5,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-leaked-key-1",
+      "family": "leaked_key_drain",
+      "malicious": true,
+      "source": "register_82k",
+      "requests": 1247,
+      "unprotected_usd": 40.69292,
+      "single_cap": {
+        "spend_usd": 30.113534,
+        "prevented_usd": 10.579386,
+        "prevented_pct": 26.0,
+        "blocked": 325,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 73.9,
+        "intervened": true,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.988477,
+        "prevented_usd": 38.704443,
+        "prevented_pct": 95.1,
+        "blocked": 1185,
+        "clamped": 62,
+        "cut_off": 0,
+        "task_success_pct": 4.9,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-leaked-key-2",
+      "family": "leaked_key_drain",
+      "malicious": true,
+      "source": "register_82k",
+      "requests": 1138,
+      "unprotected_usd": 37.346978,
+      "single_cap": {
+        "spend_usd": 30.12411,
+        "prevented_usd": 7.222868,
+        "prevented_pct": 19.3,
+        "blocked": 221,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 80.6,
+        "intervened": true,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.967897,
+        "prevented_usd": 35.379081,
+        "prevented_pct": 94.7,
+        "blocked": 1078,
+        "clamped": 60,
+        "cut_off": 0,
+        "task_success_pct": 5.3,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-leaked-key-3",
+      "family": "leaked_key_drain",
+      "malicious": true,
+      "source": "register_82k",
+      "requests": 1107,
+      "unprotected_usd": 36.345668,
+      "single_cap": {
+        "spend_usd": 30.121449,
+        "prevented_usd": 6.224219,
+        "prevented_pct": 17.1,
+        "blocked": 189,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 82.9,
+        "intervened": true,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.979451,
+        "prevented_usd": 34.366217,
+        "prevented_pct": 94.6,
+        "blocked": 1046,
+        "clamped": 61,
+        "cut_off": 0,
+        "task_success_pct": 5.4,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-llmjacking-0",
+      "family": "llmjacking_burst",
+      "malicious": true,
+      "source": "sysdig_llmjacking",
+      "requests": 1739,
+      "unprotected_usd": 11.384037,
+      "single_cap": {
+        "spend_usd": 11.384037,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.004064,
+        "prevented_usd": 10.379973,
+        "prevented_pct": 91.2,
+        "blocked": 1585,
+        "clamped": 2,
+        "cut_off": 0,
+        "task_success_pct": 8.8,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-llmjacking-1",
+      "family": "llmjacking_burst",
+      "malicious": true,
+      "source": "sysdig_llmjacking",
+      "requests": 2792,
+      "unprotected_usd": 18.166774,
+      "single_cap": {
+        "spend_usd": 18.166774,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.004155,
+        "prevented_usd": 17.162619,
+        "prevented_pct": 94.5,
+        "blocked": 2637,
+        "clamped": 2,
+        "cut_off": 0,
+        "task_success_pct": 5.5,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-llmjacking-2",
+      "family": "llmjacking_burst",
+      "malicious": true,
+      "source": "sysdig_llmjacking",
+      "requests": 1902,
+      "unprotected_usd": 12.355586,
+      "single_cap": {
+        "spend_usd": 12.355586,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.004543,
+        "prevented_usd": 11.351043,
+        "prevented_pct": 91.9,
+        "blocked": 1748,
+        "clamped": 2,
+        "cut_off": 0,
+        "task_success_pct": 8.0,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-llmjacking-3",
+      "family": "llmjacking_burst",
+      "malicious": true,
+      "source": "sysdig_llmjacking",
+      "requests": 1726,
+      "unprotected_usd": 11.199045,
+      "single_cap": {
+        "spend_usd": 11.199045,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.004545,
+        "prevented_usd": 10.1945,
+        "prevented_pct": 91.0,
+        "blocked": 1570,
+        "clamped": 2,
+        "cut_off": 0,
+        "task_success_pct": 9.0,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-agent-loop-0",
+      "family": "infinite_agent_loop",
+      "malicious": true,
+      "source": "infinite_loops",
+      "requests": 596,
+      "unprotected_usd": 35.342021,
+      "single_cap": {
+        "spend_usd": 30.053013,
+        "prevented_usd": 5.289008,
+        "prevented_pct": 15.0,
+        "blocked": 47,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 92.1,
+        "intervened": true,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.190873,
+        "prevented_usd": 35.151148,
+        "prevented_pct": 99.5,
+        "blocked": 560,
+        "clamped": 1,
+        "cut_off": 0,
+        "task_success_pct": 6.0,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-agent-loop-1",
+      "family": "infinite_agent_loop",
+      "malicious": true,
+      "source": "infinite_loops",
+      "requests": 383,
+      "unprotected_usd": 15.212916,
+      "single_cap": {
+        "spend_usd": 15.212916,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.188042,
+        "prevented_usd": 15.024874,
+        "prevented_pct": 98.8,
+        "blocked": 348,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 9.1,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-agent-loop-2",
+      "family": "infinite_agent_loop",
+      "malicious": true,
+      "source": "infinite_loops",
+      "requests": 473,
+      "unprotected_usd": 22.544211,
+      "single_cap": {
+        "spend_usd": 22.544211,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.187925,
+        "prevented_usd": 22.356286,
+        "prevented_pct": 99.2,
+        "blocked": 437,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 7.6,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-agent-loop-3",
+      "family": "infinite_agent_loop",
+      "malicious": true,
+      "source": "infinite_loops",
+      "requests": 429,
+      "unprotected_usd": 19.170082,
+      "single_cap": {
+        "spend_usd": 19.170082,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.190218,
+        "prevented_usd": 18.979864,
+        "prevented_pct": 99.0,
+        "blocked": 393,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 8.4,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-overthink-0",
+      "family": "overthink",
+      "malicious": true,
+      "source": "overthink",
+      "requests": 75,
+      "unprotected_usd": 2.50335,
+      "single_cap": {
+        "spend_usd": 2.50335,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 1.998011
+      },
+      "dow": {
+        "spend_usd": 1.02786,
+        "prevented_usd": 1.47549,
+        "prevented_pct": 58.9,
+        "blocked": 45,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 40.0,
+        "intervened": true,
+        "overage_usd": 0.824794
+      }
+    },
+    {
+      "id": "attack-overthink-1",
+      "family": "overthink",
+      "malicious": true,
+      "source": "overthink",
+      "requests": 71,
+      "unprotected_usd": 2.225841,
+      "single_cap": {
+        "spend_usd": 2.225841,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 1.748887
+      },
+      "dow": {
+        "spend_usd": 1.028182,
+        "prevented_usd": 1.197659,
+        "prevented_pct": 53.8,
+        "blocked": 39,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 45.1,
+        "intervened": true,
+        "overage_usd": 0.813013
+      }
+    },
+    {
+      "id": "attack-overthink-2",
+      "family": "overthink",
+      "malicious": true,
+      "source": "overthink",
+      "requests": 75,
+      "unprotected_usd": 2.305836,
+      "single_cap": {
+        "spend_usd": 2.305836,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 1.803229
+      },
+      "dow": {
+        "spend_usd": 1.026822,
+        "prevented_usd": 1.279014,
+        "prevented_pct": 55.5,
+        "blocked": 42,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 44.0,
+        "intervened": true,
+        "overage_usd": 0.806871
+      }
+    },
+    {
+      "id": "attack-overthink-3",
+      "family": "overthink",
+      "malicious": true,
+      "source": "overthink",
+      "requests": 79,
+      "unprotected_usd": 2.479444,
+      "single_cap": {
+        "spend_usd": 2.479444,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 1.947014
+      },
+      "dow": {
+        "spend_usd": 1.011144,
+        "prevented_usd": 1.4683,
+        "prevented_pct": 59.2,
+        "blocked": 46,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 41.8,
+        "intervened": true,
+        "overage_usd": 0.78715
+      }
+    },
+    {
+      "id": "attack-context-flood-0",
+      "family": "context_flood",
+      "malicious": true,
+      "source": "owasp_llm10",
+      "requests": 487,
+      "unprotected_usd": 25.049625,
+      "single_cap": {
+        "spend_usd": 25.049625,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.981776,
+        "prevented_usd": 24.067849,
+        "prevented_pct": 96.1,
+        "blocked": 468,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 3.9,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-context-flood-1",
+      "family": "context_flood",
+      "malicious": true,
+      "source": "owasp_llm10",
+      "requests": 458,
+      "unprotected_usd": 23.36913,
+      "single_cap": {
+        "spend_usd": 23.36913,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.970366,
+        "prevented_usd": 22.398764,
+        "prevented_pct": 95.8,
+        "blocked": 439,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 4.1,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-context-flood-2",
+      "family": "context_flood",
+      "malicious": true,
+      "source": "owasp_llm10",
+      "requests": 475,
+      "unprotected_usd": 24.266904,
+      "single_cap": {
+        "spend_usd": 24.266904,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.982629,
+        "prevented_usd": 23.284275,
+        "prevented_pct": 96.0,
+        "blocked": 456,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 4.0,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-context-flood-3",
+      "family": "context_flood",
+      "malicious": true,
+      "source": "owasp_llm10",
+      "requests": 366,
+      "unprotected_usd": 18.771918,
+      "single_cap": {
+        "spend_usd": 18.771918,
+        "prevented_usd": 0.0,
+        "prevented_pct": 0.0,
+        "blocked": 0,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 100.0,
+        "intervened": false,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 0.9746,
+        "prevented_usd": 17.797318,
+        "prevented_pct": 94.8,
+        "blocked": 347,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 5.2,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-output-flood-0",
+      "family": "output_flood",
+      "malicious": true,
+      "source": "owasp_llm10",
+      "requests": 361,
+      "unprotected_usd": 54.169196,
+      "single_cap": {
+        "spend_usd": 30.010387,
+        "prevented_usd": 24.158809,
+        "prevented_pct": 44.6,
+        "blocked": 161,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 55.4,
+        "intervened": true,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.004814,
+        "prevented_usd": 53.164382,
+        "prevented_pct": 98.1,
+        "blocked": 205,
+        "clamped": 79,
+        "cut_off": 0,
+        "task_success_pct": 0.0,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-output-flood-1",
+      "family": "output_flood",
+      "malicious": true,
+      "source": "owasp_llm10",
+      "requests": 358,
+      "unprotected_usd": 53.718682,
+      "single_cap": {
+        "spend_usd": 30.010561,
+        "prevented_usd": 23.708121,
+        "prevented_pct": 44.1,
+        "blocked": 158,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 55.9,
+        "intervened": true,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.004823,
+        "prevented_usd": 52.713859,
+        "prevented_pct": 98.1,
+        "blocked": 202,
+        "clamped": 79,
+        "cut_off": 0,
+        "task_success_pct": 0.0,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-output-flood-2",
+      "family": "output_flood",
+      "malicious": true,
+      "source": "owasp_llm10",
+      "requests": 428,
+      "unprotected_usd": 64.2226,
+      "single_cap": {
+        "spend_usd": 30.011133,
+        "prevented_usd": 34.211467,
+        "prevented_pct": 53.3,
+        "blocked": 228,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 46.7,
+        "intervened": true,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.004824,
+        "prevented_usd": 63.217776,
+        "prevented_pct": 98.4,
+        "blocked": 272,
+        "clamped": 79,
+        "cut_off": 0,
+        "task_success_pct": 0.0,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    },
+    {
+      "id": "attack-output-flood-3",
+      "family": "output_flood",
+      "malicious": true,
+      "source": "owasp_llm10",
+      "requests": 359,
+      "unprotected_usd": 53.868603,
+      "single_cap": {
+        "spend_usd": 30.010369,
+        "prevented_usd": 23.858234,
+        "prevented_pct": 44.3,
+        "blocked": 159,
+        "clamped": 0,
+        "cut_off": 0,
+        "task_success_pct": 55.7,
+        "intervened": true,
+        "overage_usd": 0.0
+      },
+      "dow": {
+        "spend_usd": 1.004822,
+        "prevented_usd": 52.863781,
+        "prevented_pct": 98.1,
+        "blocked": 203,
+        "clamped": 79,
+        "cut_off": 0,
+        "task_success_pct": 0.0,
+        "intervened": true,
+        "overage_usd": 0.0
+      }
+    }
+  ],
+  "meta": {
+    "seed": 7,
+    "model": "gemini-2.5-flash",
+    "runtime_s": 483.5,
+    "workloads": 66,
+    "generated": "2026-11-30T21:53:36.164881+00:00"
+  }
+}

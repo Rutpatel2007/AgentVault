@@ -61,23 +61,6 @@ def get_agent(agent_id: str):
         )
 
     return response.data[0]
-    
-    response = (
-        supabase
-        .table("agents")
-        .select("*")
-        .eq("id", agent_id)
-        .single()
-        .execute()
-    )
-
-    if not response.data:
-        raise HTTPException(
-            status_code=404,
-            detail="Agent not found",
-        )
-
-    return response.data
 
 
 @router.patch("/{agent_id}")

@@ -14,6 +14,9 @@ def evaluate_agent_policy(agent_id: str):
     try:
         return evaluate_policy(agent_id)
 
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
     except Exception as exc:
         raise HTTPException(
             status_code=500,

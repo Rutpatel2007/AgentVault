@@ -1,66 +1,76 @@
-## Denial of Wallet: Runtime Security for LLM Cost Attacks
+# Denial of Wallet
 
-### Problem
+**Spending limits for LLM agents, enforced before the request reaches the provider.**
 
-LLM applications have a growing financial attack surface. An attacker can intentionally trigger excessive token generation, huge context processing, recursive agent calls, repeated tool usage, or retry loops. The application may remain functional while its inference costs increase dramatically.
+Denial of Wallet is an OpenAI-compatible gateway. Your application keeps using the OpenAI SDK and changes only the
+`base_url` and API key. For every request the gateway reserves the worst-case cost against the project, key, agent and
+run budgets *before* forwarding it, settles the real cost from the provider's usage afterwards, and refuses (or
+clamps, throttles, downgrades or holds for approval) anything that does not fit. A refused request never reaches the
+provider and costs $0.
 
-Traditional rate limiting is not enough because even a small number of requests can generate disproportionate computational costs.
+```python
+from openai import OpenAI
 
-### Our Solution
+client = OpenAI(base_url="http://localhost:8000/v1", api_key="dow_sk_...")   # a Denial of Wallet project key
+client.chat.completions.create(model="gemini-2.5-flash-lite", max_tokens=200,
+                               messages=[{"role": "user", "content": "hi"}],
+                               extra_headers={"X-DoW-Run": "report-42", "X-DoW-Agent": "researcher"})
+```
 
-**Denial of Wallet** is a runtime security layer positioned between an application and its LLM provider. It evaluates the potential cost and behavioral risk of each request before execution.
+## Why
 
-The system analyzes input size, expected output length, model selection, tool calls, recursion depth, retry patterns, session spending, and historical behavior. It then produces a cost-risk score and compares it against configurable budgets and policies.
+Leaked keys and runaway agents turn into bills within hours: a stolen Gemini key that normally spent about $180 a month
+ran up $82,314 in 48 hours ([The Register](https://www.theregister.com/2026/03/03/gemini_api_key_82314_dollar_charge/)),
+and METR reported having "no way ... to put a spending limit on keys"
+([ITPro](https://www.itpro.com/security/cyber-attacks/hackers-ran-up-a-usd600-000-ai-bill-after-swiping-api-keys-says-metr-and-nobody-realized-for-weeks)).
+Provider billing alerts arrive after the money is spent. Denial of Wallet puts the limit in the request path.
 
-Instead of blocking every expensive request, the system distinguishes legitimate complex workloads from abnormal behavior.
+## What it does
 
-### Technical Architecture
+- **Pre-request reservation** of the worst-case cost on every budget in scope, atomically in Postgres, so concurrent
+  requests cannot overspend. Parameters whose cost cannot be bounded are refused, not forwarded.
+- **Budgets** per project, API key, agent and run, lifetime and daily or monthly windows, request caps, fan-out caps.
+- **Graduated interventions**: ALLOW, WARN, THROTTLE, CLAMP, DOWNGRADE, HOLD (human approval), BLOCK.
+- **Run hierarchies**: child runs are charged to every ancestor, so a parent's limit bounds its whole subtree.
+- **Digital Twin plans**: a run's budget comes from a pre-run cost plan; if no plan fits policy, the run is held for an
+  operator instead of running.
+- **Ledger and evidence**: integer micro-USD accounting, settlement from provider usage, fail-closed handling of every
+  failure mode, per-request lifecycle traces, reproducible hashed evidence packages, provenance on every number.
+- **Operators**: accounts with roles, audit log, and the Security Lab console at `/lab`.
+- **Python SDK** with typed errors and nine runnable examples.
 
-Our system consists of five components:
+## Quickstart (no provider key needed)
 
-**1. Request Profiler**
-Extracts signals such as input tokens, context size, output limits, tool requirements, and current session usage.
+```bash
+cp deploy/env.development.example .env
+docker compose up -d --build
+docker compose exec gateway python -m app.gateway.cli create-project --name demo --budget-usd 1 --mock --with-key
+```
 
-**2. Cost Estimation Engine**
-Predicts potential inference cost using token estimates, model pricing, output limits, and possible downstream agent calls.
+Then follow [docs/quickstart.md](docs/quickstart.md). For live use, set `GEMINI_API_KEY` and run the
+[live validation harness](docs/live-validation.md) first (at most $0.05).
 
-**3. Attack Detection Engine**
-Detects patterns such as context stuffing, excessive generation, repeated requests, recursive tool execution, deep agent chains, and abnormal retry behavior. It combines deterministic security rules with behavioral anomaly detection.
+## Status
 
-**4. Policy & Mitigation Engine**
-Based on risk, the system can:
+Version **1.0.0-rc1**. All behaviour is tested against a built-in mock provider on SQLite and PostgreSQL. **It has not
+been validated against a live provider yet**; see [docs/gemini.md](docs/gemini.md) for what that run must confirm. No
+formal security audit has been done. See [docs/AUDIT.md](docs/AUDIT.md) for the capability matrix.
 
-* Allow normal execution
-* Reduce token/output limits
-* Restrict tool calls
-* Throttle execution
-* Switch to a cheaper model
-* Require authorization
-* Block execution when budgets are exceeded
+## Documentation
 
-**5. Monitoring Layer**
-Records predicted cost, actual cost, risk score, mitigation action, and outcome. This allows objective measurement through detection latency, precision, recall, false-positive rate, tokens prevented, and estimated money saved.
+[docs/README.md](docs/README.md): installation, configuration, SDK, budget policies, interventions, approvals,
+multi-agent runs, Digital Twin, ledger, Security Lab, deployment (backup, restore, rollback), security,
+troubleshooting and the API reference.
 
-### Legitimate vs. Harmful Requests
+## Repository
 
-A key challenge is that expensive requests are not automatically malicious. For example, analyzing a large technical document may legitimately require significant computation.
-
-Therefore, we consider multiple signals together: cost per request, request frequency, repetition, recursion, tool-call depth, historical behavior, and cumulative budget consumption. A single expensive request may be allowed, while repeated abnormal behavior can trigger protection.
-
-### Demonstration
-
-Our prototype will demonstrate normal requests alongside controlled cost attacks such as excessive context, repeated model calls, and recursive tool execution.
-
-The system will show:
-
-**Estimated Cost → Risk Score → Attack Type → Mitigation → Actual Cost → Cost Prevented**
-
-This provides measurable evidence that the protection layer can prevent unnecessary inference expenditure.
-
-### Technical Strength & Future Scope
-
-The key innovation is treating **LLM expenditure as a security boundary** rather than only a billing concern. Denial of Wallet combines cost estimation, anomaly detection, agent execution monitoring, and automated runtime controls into one model-agnostic layer.
-
-Future versions could learn application-specific spending baselines, detect coordinated attacks, optimize model selection, predict the cost of complete agent workflows, and integrate directly with cloud billing systems.
-
-**Our goal is simple: before an LLM request is allowed to consume resources, determine whether its computational and financial impact is reasonable.**
+| Path | |
+|---|---|
+| `backend/app/gateway` | Gateway, firewall, ledger, admin API, Security Lab |
+| `backend/migrations` | Alembic migrations |
+| `backend/tests` | Test suite (SQLite; Postgres with `DOW_TEST_POSTGRES_URL`) |
+| `backend/benchmark` | Mock benchmarks; frozen results under `results/` |
+| `backend/tools` | Live validation harness, smoke test, mock upstream, API doc generator |
+| `1st_trial` | Digital Twin engine (cost simulation and plan selection) |
+| `sdk/python` | `dow_sdk` and examples |
+| `OVERVIEW.md` | The original concept document (historical) |

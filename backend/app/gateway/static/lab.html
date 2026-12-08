@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DoW Security Lab</title>
+<style>
+:root{--bg:#fbfbfa;--fg:#1d1d1b;--mut:#6b6a66;--line:#e2e0db;--card:#fff;--acc:#2456c9;
+  --ok:#1f7a3d;--warn:#9a6200;--bad:#b3261e;--mock:#5b4bb5;--live:#b3261e;--code:#f2f1ee}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--fg:#ecebe8;--mut:#a09e98;--line:#34332f;--card:#1e1e1c;
+  --acc:#7ea2ff;--ok:#62c584;--warn:#e0a640;--bad:#ff8a80;--mock:#b3a6ff;--live:#ff8a80;--code:#262624}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+header h1{font-size:16px;margin:0 12px 0 0}
+nav{display:flex;flex-wrap:wrap;gap:4px}
+nav button{background:none;border:1px solid transparent;color:var(--mut);padding:6px 10px;border-radius:6px;cursor:pointer;font:inherit}
+nav button.on{border-color:var(--line);color:var(--fg);background:var(--card)}
+main{padding:16px;max-width:1280px;margin:0 auto}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:0 0 12px}
+h2{font-size:15px;margin:0 0 8px}h3{font-size:13px;margin:12px 0 6px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600}
+tr.click{cursor:pointer}tr.click:hover{background:var(--code)}
+.scroll{overflow-x:auto}
+code,pre{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);border-radius:4px}
+td code{overflow-wrap:anywhere}
+code{padding:1px 4px}pre{padding:8px;overflow:auto;max-height:420px;margin:6px 0}
+.mut{color:var(--mut)}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;border:1px solid currentColor;white-space:nowrap}
+.MOCK_PROVIDER,.mock{color:var(--mock)}.LIVE_PROVIDER,.live{color:var(--live)}.DERIVED{color:var(--acc)}
+.SIMULATED{color:var(--warn)}.UNVERIFIED{color:var(--bad)}
+.ALLOW{color:var(--ok)}.WARN,.THROTTLE,.CLAMP,.DOWNGRADE{color:var(--warn)}.HOLD,.BLOCK{color:var(--bad)}
+button.b,input,select{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
+button.b{cursor:pointer}button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button.b:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;font-size:13px}
+.kv div:nth-child(odd){color:var(--mut)}
+#drawer{position:fixed;inset:0 0 0 auto;width:min(720px,100%);background:var(--card);border-left:1px solid var(--line);
+  overflow:auto;padding:14px;display:none;z-index:5;box-shadow:-8px 0 24px rgba(0,0,0,.15)}
+#drawer.on{display:block}
+#banner{padding:8px 16px;font-size:13px;border-bottom:1px solid var(--line)}
+.err{color:var(--bad);white-space:pre-wrap}
+select{max-width:100%;min-width:0;text-overflow:ellipsis}
+.card{min-width:0;overflow-wrap:anywhere}code{overflow-wrap:anywhere;word-break:break-word}
+.kv{grid-template-columns:minmax(90px,max-content) minmax(0,1fr)}
+@media (max-width:600px){main{padding:10px}header{padding:8px 10px}nav button{padding:5px 7px}
+  .card{padding:10px}#drawer{padding:10px}input{min-width:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Denial of Wallet: Security Lab</h1>
+  <nav id="nav"></nav>
+  <span style="flex:1"></span>
+  <span id="who" class="mut"></span>
+</header>
+<div id="banner" class="mut">Every number on this page is read from the gateway's own API (request log, budgets,
+  audit log). Each value carries its provenance: <span class="tag MOCK_PROVIDER">MOCK_PROVIDER</span>
+  <span class="tag LIVE_PROVIDER">LIVE_PROVIDER</span> <span class="tag DERIVED">DERIVED</span>
+  <span class="tag SIMULATED">SIMULATED</span> <span class="tag UNVERIFIED">UNVERIFIED</span>.
+  Lab scenarios run on mock-mode lab projects and never reach a paid provider.</div>
+<main>
+  <section id="login" class="on">
+    <div class="card" style="max-width:420px">
+      <h2>Operator sign-in</h2>
+      <form id="loginForm" class="row" style="flex-direction:column;align-items:stretch">
+        <input id="u" placeholder="username" autocomplete="username">
+        <input id="pw" type="password" placeholder="password" autocomplete="current-password">
+        <button class="b p">Sign in</button>
+      </form>
+      <p class="mut">Or paste an existing session token or the bootstrap admin token (kept in this tab's
+        sessionStorage only):</p>
+      <form id="tokForm" class="row"><input id="tok" type="password" placeholder="token" style="flex:1"><button class="b">Use</button></form>
+      <p id="loginErr" class="err"></p>
+    </div>
+  </section>
+
+  <section id="monitor">
+    <div class="card">
+      <div class="row"><h2 style="margin:0">Live Gateway Monitor</h2><span class="mut">newest first, refreshed every 2 s
+        from <code>GET /admin/monitor</code></span><span style="flex:1"></span>
+        <select id="monProject"><option value="">all projects</option></select>
+        <label class="mut"><input type="checkbox" id="monLive" checked> live</label></div>
+      <div class="scroll"><table id="monTable"></table></div>
+    </div>
+  </section>
+
+  <section id="attacks">
+    <div class="card"><h2>Attack Laboratory</h2>
+      <p class="mut">Each scenario creates fresh mock-mode lab projects, configures the policy shown, and sends real
+        HTTP requests through the gateway. Attacks with an unprotected twin run the same traffic without limits; spend
+        prevented is the measured difference between the two ledgers. Run one to see what happened, why, which policy
+        applied, whether the provider was contacted, the usage and cost recorded, and the evidence.</p>
+      <div class="scen" data-kinds="attack,intervention"></div>
+    </div>
+    <div class="runView" id="rv-attacks"></div>
+    <div class="card"><h2>Recent lab runs</h2><div class="scroll"><table id="runsTable"></table></div></div>
+  </section>
+
+  <section id="failures">
+    <div class="card"><h2>Failure Demonstration</h2>
+      <p class="mut">Injects controlled faults into a mock-mode lab project and checks, for each one, that the gateway
+        fails closed or charges conservatively, that no reservation leaks and that reconciliation stays consistent.
+        A database outage is not injected here (it would take the shared database down); the automated
+        <code>test_db_down_*</code> tests cover it.</p>
+      <div class="scen" data-names="failure_recovery"></div>
+    </div>
+    <div class="runView" id="rv-failures"></div>
+  </section>
+
+  <section id="approvals">
+    <div class="card"><div class="row"><h2 style="margin:0">Human Approval: held requests</h2><span style="flex:1"></span>
+      <span class="mut">HOLD approvals, refreshed every 3 s</span></div>
+      <p class="mut">A budget refused a request on a project that allows approvals. Approving extends exactly that one
+        budget row, temporarily, up to the project's hard maximum. Decisions are recorded under your identity.</p>
+      <div id="apList"></div></div>
+    <div class="card"><h2>Human Approval: held runs</h2>
+      <p class="mut">The Digital Twin found no plan that satisfies both the project's twin policy and the gateway's
+        checks, so the run was registered as held and nothing ran. Approve one of its stored plans (the gateway
+        re-checks it now) or reject the run.</p>
+      <div id="heldList"></div></div>
+    <div class="card"><h2>Demonstration</h2><div class="scen" data-names="approval_retry"></div></div>
+    <div class="runView" id="rv-approvals"></div>
+  </section>
+
+  <section id="twin">
+    <div class="card"><div class="row"><h2 style="margin:0">Digital Twin: predicted vs actual</h2><span style="flex:1"></span>
+      <select id="twinProject"></select></div>
+      <p class="mut">Predictions are <span class="tag SIMULATED">SIMULATED</span> and stored before the run executes;
+        actual spend is <span class="tag DERIVED">DERIVED</span> from the request log at completion.</p>
+      <div id="twinView"></div></div>
+    <div class="card"><h2>Demonstration</h2><div class="scen" data-names="twin_live_comparison"></div></div>
+    <div class="runView" id="rv-twin"></div>
+  </section>
+
+  <section id="ledger">
+    <div class="card"><div class="row"><h2 style="margin:0">Economic Ledger</h2><span style="flex:1"></span>
+      <select id="ledProject"></select><button class="b" id="ledRefresh">Refresh</button></div>
+      <div id="ledView" class="mut">Pick a project.</div></div>
+  </section>
+
+  <section id="evidence">
+    <div class="card"><div class="row"><h2 style="margin:0">Evidence and Audit</h2><span style="flex:1"></span>
+      <select id="evProject"></select><input id="evRun" placeholder="run id (optional)">
+      <button class="b p" id="evExport">Export evidence package</button></div>
+      <p id="evOut" class="mut"></p>
+      <p class="mut">The package is a deterministic zip with a SHA-256 manifest; verify it offline with
+        <code>python -m app.gateway.cli evidence-verify FILE</code>. Hashes prove the files were not changed after
+        export, not that the ledger itself is correct.</p>
+      <h3>Audit log (newest first)</h3><div class="scroll" id="auditWrap"><table id="auditTable"></table></div></div>
+  </section>
+
+  <section id="runaway">
+    <div class="card"><h2>Runaway Research Agent</h2>
+      <p id="liveReason" class="mut"></p>
+      <div class="scen" data-names="runaway_research_agent"></div>
+    </div>
+    <div class="runView" id="rv-runaway"></div>
+  </section>
+</main>
+<div id="drawer"></div>
+
+<script>
+"use strict";
+const TABS = [["monitor","Gateway Monitor"],["attacks","Attack Lab"],["failures","Failure Demonstration"],["approvals","Human Approval"],
+  ["twin","Digital Twin"],["ledger","Economic Ledger"],["evidence","Evidence & Audit"],["runaway","Runaway Research Agent"]];
+const SECTION_OF = {failure_recovery: "failures", approval_retry: "approvals", twin_live_comparison: "twin", runaway_research_agent: "runaway"};
+const LOADING = `<p class="mut">Loading…</p>`;
+// Loading, error (with retry) and content states for one area of the page.
+async function guard(el, fn, loading = true) {
+  if (loading && el && !el.dataset.loaded) el.innerHTML = LOADING;
+  try { await fn(); if (el) el.dataset.loaded = "1"; }
+  catch (e) {
+    if (!el) return;
+    el.innerHTML = `<p class="err">Could not load: ${esc(e.message)}</p><button class="b retry">Retry</button>`;
+    el.querySelector(".retry").onclick = () => { delete el.dataset.loaded; guard(el, fn); };
+  }
+}
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const usd = v => v == null ? "<span class='mut'>n/a</span>" : "$" + Number(v).toFixed(6);
+const m2u = v => v == null ? null : v / 1e6;
+const tag = v => v ? `<span class="tag ${esc(v)}">${esc(v)}</span>` : "";
+const json = v => `<pre>${esc(JSON.stringify(v, null, 2))}</pre>`;
+const store = {get(k){try{return sessionStorage.getItem(k)}catch(e){return null}}, set(k,v){try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(e){}}};
+let token = store.get("dow_token"), me = null, tab = "monitor";
+
+async function api(path, opt = {}) {
+  const r = await fetch(path, {...opt, headers: {"Authorization": "Bearer " + token, "Content-Type": "application/json", ...(opt.headers || {})}});
+  if (r.status === 401) { signOut(); throw new Error("Session expired or invalid; sign in again"); }
+  const ct = r.headers.get("content-type") || "";
+  const body = ct.includes("json") ? await r.json() : r;
+  if (!r.ok) throw new Error(`${r.status}: ${typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail ?? body)}`);
+  return body;
+}
+function signOut() { token = null; me = null; store.set("dow_token", null); show("login"); $("#who").textContent = ""; }
+
+$("#loginForm").onsubmit = async e => {
+  e.preventDefault(); $("#loginErr").textContent = "";
+  const r = await fetch("/admin/login", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({username: $("#u").value, password: $("#pw").value})});
+  const b = await r.json(); $("#pw").value = "";
+  if (!r.ok) { $("#loginErr").textContent = JSON.stringify(b.detail); return; }
+  useToken(b.token);
+};
+$("#tokForm").onsubmit = e => { e.preventDefault(); useToken($("#tok").value.trim()); $("#tok").value = ""; };
+
+async function useToken(t) {
+  token = t;
+  try { me = await api("/admin/me"); } catch (err) { $("#loginErr").textContent = err.message; return; }
+  store.set("dow_token", t);
+  $("#who").innerHTML = `${esc(me.name)} · ${esc(me.role)} · ${esc(me.auth_method)} <button class="b" id="out">Sign out</button>`;
+  $("#out").onclick = async () => { if (me.auth_method === "session") { try { await api("/admin/logout", {method: "POST"}); } catch (e) {} } signOut(); };
+  $("#nav").innerHTML = TABS.map(([id, n]) => `<button data-t="${id}">${n}</button>`).join("");
+  $("#nav").querySelectorAll("button").forEach(b => b.onclick = () => show(b.dataset.t));
+  try { await loadProjects(); } catch (e) { $("#loginErr").textContent = e.message; }
+  show(tab);
+}
+
+function show(t) {
+  document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id === t));
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  if (t === "login") return;
+  tab = t;
+  ({monitor: refreshMonitor, attacks: loadSection, failures: loadSection, approvals: loadApprovals, twin: loadTwin,
+    ledger: loadLedger, evidence: loadEvidence, runaway: loadSection}[t])(t);
+}
+
+// ---------------------------------------------------------------- projects
+let projects = [];
+async function loadProjects() {
+  projects = (await api("/admin/projects")).projects;
+  const opts = projects.map(p => `<option value="${esc(p.id)}">${esc(p.name)} [${esc(p.provider_mode)}] ${esc(p.id)}</option>`).join("");
+  for (const sel of ["#ledProject", "#twinProject", "#evProject"]) { const cur = $(sel).value; $(sel).innerHTML = opts; if (cur) $(sel).value = cur; }
+  const cur = $("#monProject").value; $("#monProject").innerHTML = `<option value="">all projects</option>` + opts; $("#monProject").value = cur;
+}
+const pname = id => (projects.find(p => p.id === id) || {}).name || id;
+
+// ---------------------------------------------------------------- monitor
+async function refreshMonitor() {
+  if (tab !== "monitor" || !token) return;
+  const pid = $("#monProject").value;
+  try {
+    if (!$("#monTable").dataset.loaded) $("#monTable").innerHTML = `<tr><td class="mut">Loading…</td></tr>`;
+    const rows = (await api("/admin/monitor?limit=60" + (pid ? "&project_id=" + encodeURIComponent(pid) : ""))).requests;
+    $("#monTable").dataset.loaded = "1";
+    if (!rows.length) { $("#monTable").innerHTML = `<tr><td class="mut">No requests yet${pid ? " for this project" : ""}. Send one through
+      <code>/v1/chat/completions</code> with a project key (see docs/quickstart.md) or run a scenario in the Attack Lab.</td></tr>`; return; }
+    $("#monTable").innerHTML = `<tr><th>time (UTC)</th><th>source</th><th>project</th><th>run / agent</th><th>model req → fwd</th>
+      <th>decision</th><th>reason</th><th>provider</th><th>reserved</th><th>charged</th><th>settlement</th></tr>` + rows.map(r => {
+      const rs = (r.decision.reasons || [])[0] || {};
+      const unc = r.settlement.uncertainty;
+      return `<tr class="click" data-id="${esc(r.request_id)}"><td>${esc((r.created_at || "").slice(11, 19))}</td>
+        <td>${tag(r.provenance)}</td><td>${esc(pname(r.project_id))}</td>
+        <td>${esc(r.scope.run_id || "")}${r.scope.parent_run_id ? ` <span class="mut">↑${esc(r.scope.parent_run_id)}</span>` : ""}<br><span class="mut">${esc(r.scope.agent_id || "")}</span></td>
+        <td>${esc(r.provider.requested_model)}${r.provider.forwarded_model && r.provider.forwarded_model !== r.provider.requested_model ? " → " + esc(r.provider.forwarded_model) : ""}</td>
+        <td class="${esc(r.decision.decision)}">${esc(r.decision.decision)}${r.decision.intervention ? `<br><span class="mut">${esc(r.decision.intervention)}</span>` : ""}</td>
+        <td>${esc(rs.code || "")}</td><td>${r.provider.contacted ? "contacted" : "<span class='ok'>not contacted</span>"}</td><td>${usd(m2u(r.reservation.reserved_micros))}</td>
+        <td>${usd(m2u(r.cost.actual_micros))} ${tag(r.cost.provenance)}</td>
+        <td>${esc(r.settlement.status || "")}${unc ? `<br><span class="warn">${esc(unc.reason)}</span>` : ""}</td></tr>`;
+    }).join("");
+    $("#monTable").querySelectorAll("tr.click").forEach(tr => tr.onclick = () => openRequest(tr.dataset.id));
+  } catch (e) { $("#monTable").innerHTML = `<tr><td class="err">${esc(e.message)}</td></tr>`; }
+}
+$("#monProject").onchange = refreshMonitor;
+setInterval(() => { if ($("#monLive").checked && !document.hidden) refreshMonitor(); }, 2000);
+
+async function openRequest(id) {
+  const d = $("#drawer"); d.classList.add("on"); d.innerHTML = "Loading…";
+  try {
+    const x = await api("/admin/requests/" + encodeURIComponent(id)), ev = x.evidence;
+    d.innerHTML = `<div class="row"><h2 style="margin:0">Request ${esc(id)}</h2><span style="flex:1"></span><button class="b" id="close">Close</button></div>
+      <h3>What happened and why</h3><div class="kv">
+        <div>source</div><div>${tag(ev.provenance)} execution mode <code>${esc(ev.execution_mode)}</code></div>
+        <div>decision</div><div class="${esc(ev.decision.decision)}">${esc(ev.decision.decision)} ${esc(ev.decision.intervention || "")}</div>
+        <div>scope</div><div>run <code>${esc(ev.scope.run_id || "none")}</code> parent <code>${esc(ev.scope.parent_run_id || "none")}</code> agent <code>${esc(ev.scope.agent_id || "none")}</code></div>
+        <div>key fingerprint</div><div><code>${esc(ev.api_key.fingerprint || "n/a")}</code></div></div>
+      ${(ev.decision.reasons || []).map(r => `<div class="card" style="margin:8px 0"><b class="${esc(r.action)}">${esc(r.action)}</b> <code>${esc(r.code)}</code>
+        <div>${esc(r.message)}</div><div class="mut">trigger ${esc(r.trigger || "")} · scope ${esc(r.scope ? r.scope.type + ":" + r.scope.key + " (" + r.scope.period + ")" : "n/a")} · by ${esc(r.by)}</div>
+        ${r.policy ? `<div class="mut">policy ${esc(JSON.stringify(r.policy))}</div>` : ""}${r.observed ? `<div class="mut">observed ${esc(JSON.stringify(r.observed))}</div>` : ""}</div>`).join("")}
+      <h3>What the provider received and returned</h3><div class="kv">
+        <div>forwarded</div><div>${ev.provider.forwarded ? "yes" : "no"} · contacted ${ev.provider.contacted ? "yes" : "no"} · upstream status ${esc(ev.provider.upstream_status ?? "n/a")}</div>
+        <div>model</div><div>requested <code>${esc(ev.provider.requested_model)}</code> forwarded <code>${esc(ev.provider.forwarded_model || "n/a")}</code> served <code>${esc(ev.provider.served_model || "n/a")}</code></div>
+        <div>max output tokens</div><div>${esc(ev.reservation.max_output_tokens ?? "n/a")} (reserved ${usd(m2u(ev.reservation.reserved_micros))})</div>
+        <div>response id</div><div><code>${esc(ev.provider.response_id || "n/a")}</code></div>
+        <div>usage</div><div>${tag(ev.usage.provenance)} source ${esc(ev.usage.source || "n/a")} · in ${esc(ev.usage.input_tokens ?? "?")} · out ${esc(ev.usage.output_tokens ?? "?")}</div>
+        <div>charged</div><div>${usd(m2u(ev.cost.actual_micros))} ${tag(ev.cost.provenance)} · pricing <code>${esc(ev.pricing.version)}</code> (${esc(ev.pricing.input_per_1m)}/${esc(ev.pricing.output_per_1m)} per 1M)</div>
+        <div>settlement</div><div>${esc(ev.settlement.status)}${ev.settlement.uncertainty ? ` <span class="warn">${esc(ev.settlement.uncertainty.reason)}: ${esc(ev.settlement.uncertainty.detail || "")}</span>` : ""}</div>
+        <div>gateway</div><div>${esc(ev.gateway.version)} · ${esc(ev.gateway.commit)} · ${esc(ev.gateway.instance)}</div></div>
+      <h3>Lifecycle trace (${x.trace.length} events)</h3><table><tr><th>#</th><th>stage</th><th>at</th><th>data</th></tr>
+        ${x.trace.map(t => `<tr><td>${t.seq}</td><td><code>${esc(t.stage)}</code></td><td class="mut">${esc((t.at || "").slice(11, 23))}</td><td><code>${esc(JSON.stringify(t.data))}</code></td></tr>`).join("")}</table>
+      <h3>Raw evidence record</h3>${json(ev)}`;
+    $("#close").onclick = () => d.classList.remove("on");
+  } catch (e) { d.innerHTML = `<p class="err">${esc(e.message)}</p><button class="b" onclick="this.parentNode.classList.remove('on')">Close</button>`; }
+}
+
+// ---------------------------------------------------------------- attack lab
+function srcHtml(src) {  // "text https://url" -> text with the URL as a link
+  if (!src) return "";
+  const m = String(src).match(/^(.*?)\s*(https:\/\/\S+)$/);
+  return m ? `${esc(m[1])} <a href="${esc(m[2])}" target="_blank" rel="noopener noreferrer">link</a>` : esc(src);
+}
+let scenarios = null, liveReason = null, labRuns = [];
+async function loadCatalog() {
+  if (scenarios) return;
+  const x = await api("/admin/lab/scenarios"); scenarios = x.scenarios; liveReason = x.live_disabled_reason;
+}
+const KIND_TITLE = {attack: "Attacks (twelve)", intervention: "Graduated actions"};
+function scenarioTable(list) {
+  return `<div class="scroll"><table><tr><th>scenario</th><th>requests</th><th>unprotected twin</th><th>source</th><th></th></tr>
+    ${list.map(s => `<tr><td><b>${esc(s.title)}</b><br><span class="mut">${esc(s.description)}</span></td>
+      <td>${s.requests}</td><td>${s.unprotected_run ? "yes" : "no"}</td>
+      <td style="max-width:280px" class="mut">${srcHtml(s.source)}</td>
+      <td><button class="b p" data-run="${esc(s.name)}">Run (mock)</button></td></tr>`).join("")}</table></div>`;
+}
+// Attack Lab, Failure Demonstration, Runaway Research Agent and the demo cards of other tabs share this.
+async function loadSection(t) {
+  const sec = $("#" + t);
+  for (const el of sec.querySelectorAll(".scen")) {
+    await guard(el, async () => {
+      await loadCatalog();
+      if (el.dataset.kinds) el.innerHTML = el.dataset.kinds.split(",").map(k => `<h3>${KIND_TITLE[k] || k}</h3>` + scenarioTable(scenarios.filter(s => s.kind === k))).join("");
+      else el.innerHTML = scenarioTable(scenarios.filter(s => el.dataset.names.split(",").includes(s.name)));
+      el.querySelectorAll("[data-run]").forEach(b => b.onclick = () => runScenario(b.dataset.run, false));
+    });
+  }
+  if (t === "runaway") $("#liveReason").innerHTML = liveReason ? `Live run: <b>disabled</b> (${esc(liveReason)}). The mock run below exercises the same code path.` :
+    `<b class="live">Live runs are enabled</b>: the live version can spend real money (admin only; the server caps each live run at max_usd ≤ 0.05).`;
+  await guard($("#runsTable"), loadRuns, false);
+  // Show this tab's most recent run of its scenario, so a demo can be inspected after a reload.
+  const rv = sec.querySelector(".runView");
+  if (t !== "attacks" && rv && !rv.dataset.run) {
+    const names = [...sec.querySelectorAll(".scen[data-names]")].flatMap(e => e.dataset.names.split(","));
+    const last = labRuns.find(r => names.includes(r.scenario));
+    if (last) pollRun(last.id, rv);
+    else rv.innerHTML = `<div class="card mut">No run of this demonstration yet. Press <b>Run (mock)</b> above; it uses fresh mock-mode lab projects and never reaches a paid provider.</div>`;
+  }
+}
+const runViewFor = name => $("#rv-" + (SECTION_OF[name] || "attacks"));
+
+async function runScenario(name, live) {
+  const s = scenarios.find(x => x.name === name);
+  let body = {};
+  if (live) body = {live: true, confirm_paid: $("#confirmPaid").checked, max_usd: Number($("#maxUsd").value)};
+  const rv = runViewFor(name);
+  rv.innerHTML = `<div class="card">Starting ${esc(s.title)}…</div>`;
+  rv.scrollIntoView({behavior: "smooth", block: "start"});
+  try { const r = await api(`/admin/lab/scenarios/${encodeURIComponent(name)}/run`, {method: "POST", body: JSON.stringify(body)}); pollRun(r.id, rv); }
+  catch (e) { rv.innerHTML = `<div class="card err">Could not start: ${esc(e.message)}</div>`; }
+}
+
+const pollTimers = {};
+async function pollRun(id, rv) {
+  rv = rv || $("#rv-attacks");
+  clearTimeout(pollTimers[rv.id]); rv.dataset.run = id;
+  if (!rv.innerHTML.trim() || rv.dataset.shown !== id) rv.innerHTML = `<div class="card mut">Loading run ${esc(id)}…</div>`;
+  let r;
+  try { r = await api("/admin/lab/runs/" + encodeURIComponent(id)); }
+  catch (e) { rv.innerHTML = `<div class="card err">Could not load run ${esc(id)}: ${esc(e.message)}</div>`; pollTimers[rv.id] = setTimeout(() => pollRun(id, rv), 3000); return; }
+  if (rv.dataset.run !== id) return;  // another run was opened meanwhile
+  renderRun(r, rv); rv.dataset.shown = id;
+  if (["running", "pending", "waiting_approval"].includes(r.status)) pollTimers[rv.id] = setTimeout(() => pollRun(id, rv), 1000);
+  else loadRuns().catch(() => {});
+}
+
+function sideTable(sum) {
+  const p = sum.protected, u = sum.unprotected;
+  const col = (x, f) => x ? f(x) : "<span class='mut'>not run</span>";
+  const rows = [
+    ["requests sent", x => x.requests], ["by decision", x => Object.entries(x.by_decision).map(([k, v]) => `<span class="${esc(k)}">${esc(k)} ${v}</span>`).join(" ")],
+    ["reason codes", x => Object.entries(x.reason_codes).map(([k, v]) => `<code>${esc(k)}</code>×${v}`).join(" ")],
+    ["provider contacted", x => x.provider_contacted], ["refused before provider", x => x.refused_before_provider],
+    ["charged (ledger)", x => usd(x.spent_usd) + " " + tag("DERIVED")], ["charges with uncertainty", x => x.uncertain_charges],
+    ["spend above reservation", x => usd(m2u(x.overage_micros))], ["reservations still held", x => x.held_reservations],
+    ["reconciliation", x => x.reconciliation_consistent ? "<span class='ok'>consistent</span>" : "<span class='bad'>INCONSISTENT</span>"],
+    ["project", x => `<code>${esc(x.project_id)}</code>`]];
+  return `<table><tr><th></th><th>protected (DoW policy)</th><th>unprotected twin</th></tr>${rows.map(([n, f]) => `<tr><td class="mut">${n}</td><td>${col(p, f)}</td><td>${col(u, f)}</td></tr>`).join("")}</table>`;
+}
+
+function renderRun(r, rv) {
+  const d = r.definition || {}, sum = r.summary || {};
+  let h = `<div class="card"><div class="row"><h2 style="margin:0">${esc(d.title || r.scenario)}</h2>${tag(r.mode === "live" ? "LIVE_PROVIDER" : "MOCK_PROVIDER")}
+    <span class="mut">${esc(r.id)} · ${esc(r.status)} · started by ${esc(r.started_by)}</span></div>
+    ${r.error ? `<p class="err">${esc(r.error)}</p>` : ""}
+    <h3>1. Policy configured</h3><code>${esc(JSON.stringify(d.policy))}</code>${d.unprotected_policy ? ` <span class="mut">unprotected twin: <code>${esc(JSON.stringify(d.unprotected_policy))}</code></span>` : ""}
+    <p class="mut">Expected: ${esc(d.expected || "")}</p>`;
+  if (r.scenario === "runaway_research_agent") {
+    h += `<div class="row">${liveReason ? `<span class="mut">Live version disabled: ${esc(liveReason)}</span>` :
+      `<label><input type="checkbox" id="confirmPaid"> I approve paid provider requests</label> max $<input id="maxUsd" value="0.02" size="5">
+       <button class="b" id="goLive">Run LIVE (paid)</button>`}</div>`;
+  }
+  if (["running", "pending"].includes(r.status)) h += `<p class="mut">Running… this view refreshes every second.</p>`;
+  if (r.status === "waiting_approval") h += `<p class="warn"><b>Waiting for an operator:</b> approval <code>${esc(sum.approval_id)}</code> is pending. <a href="#" data-goto="approvals">Decide it in Human Approval</a> (the SDK is polling).</p>`;
+  if (sum.protected) h += `<h3>2–5. Enforcement, requests and exposure (from the ledger)</h3><div class="scroll">${sideTable(sum)}</div>`;
+  if (sum.spend_prevented_usd != null) h += `<p><b>Spend prevented:</b> ${usd(sum.spend_prevented_usd)} (${esc(sum.spend_prevented_pct)}% of the unprotected spend) ${tag("DERIVED")} <span class="mut">measured difference between the two ledgers; mock traffic</span></p>`;
+  if (sum.spend_prevented_note) h += `<p class="mut">${esc(sum.spend_prevented_note)}</p>`;
+  if (sum.check) h += `<h3>Effect check</h3><p>${sum.check.effect_verified ? "<span class='ok'>effect verified</span>" : "<span class='bad'>effect NOT verified</span>"} for <b class="${esc(sum.check.action)}">${esc(sum.check.action)}</b></p><code>${esc(JSON.stringify(sum.check.observed))}</code>${sum.check.reason ? `<p class="mut">${esc(sum.check.reason.message)}</p>` : ""}`;
+  if (sum.checks) h += `<h3>Failure checks</h3><div class="scroll"><table><tr><th>fault</th><th>expected</th><th>result</th><th>status</th><th>settlement</th><th>charged</th><th>request</th></tr>${sum.checks.map(c => `<tr><td>${esc(c.name)}</td><td class="mut">${esc(c.expected)}</td>
+    <td>${c.ok === null ? `<span class="mut">not executed: ${esc(c.not_executed)}</span>` : c.ok ? "<span class='ok'>pass</span>" : "<span class='bad'>FAIL</span>"}</td><td>${esc(c.status ?? "")}</td>
+    <td>${esc(c.settlement || "")}${c.uncertainty ? `<br><span class="warn">${esc(c.uncertainty)}</span>` : ""}</td><td>${c.charged_usd != null ? usd(c.charged_usd) : ""}</td>
+    <td>${c.request_id ? `<a href="#" data-req="${esc(c.request_id)}">open</a>` : ""}</td></tr>`).join("")}</table></div>`;
+  if (sum.approval) h += `<h3>Approval</h3>${json(sum.approval)}`;
+  if (sum.runs && !sum.twin) h += `<p class="mut">Registered so far: ${sum.runs.map(esc).join(", ")}. Watch them live in the Digital Twin tab.</p>`;
+  if (sum.twin) h += `<h3>Predicted vs actual (open the Digital Twin tab for the full comparison)</h3><p class="warn">${esc(sum.note)}</p><div class="scroll"><table>
+    <tr><th>run</th><th>plan</th><th>selection</th><th>stored first</th><th>predicted</th><th>actual</th><th>error</th><th>under</th><th>in range</th><th>stopped by</th></tr>
+    ${sum.twin.map(t => `<tr class="click" data-twin="${esc(t.run_id)}"><td><code>${esc(t.run_id)}</code></td><td>${esc(t.plan)}</td><td>${esc(t.selection)}</td><td>${t.stored_before_first_request ? "yes" : "NO"}</td>
+      <td>${usd(t.predicted_usd)}</td><td>${usd(t.actual_usd)}</td><td>${esc(t.pct_error ?? "n/a")}%</td><td>${t.underestimated ? "<span class='bad'>yes</span>" : "no"}</td>
+      <td>${t.within_range ? "yes" : "no"}</td><td>${esc(t.stopped_by || "")}</td></tr>`).join("")}</table></div>`;
+  if (sum.steps) h += `<h3>Steps</h3><div class="scroll"><table><tr><th>#</th><th>step</th><th>observed (from the ledger and the SDK)</th></tr>${sum.steps.map(s => {
+    const {step, title, ...rest} = s;
+    return `<tr><td>${step}</td><td>${esc(title)}</td><td><code>${esc(JSON.stringify(rest))}</code>${rest.request_id ? ` <a href="#" data-req="${esc(rest.request_id)}">open</a>` : ""}${rest.runaway_request_id ? ` <a href="#" data-req="${esc(rest.runaway_request_id)}">open runaway</a>` : ""}</td></tr>`;
+  }).join("")}</table></div>`;
+  if (r.log && r.log.length) h += `<h3>6. Request log (${r.log.length} client calls, protected run; calls refused at authentication, e.g. 401 after revocation, have no ledger record)</h3><div class="scroll" style="max-height:360px"><table><tr><th>key</th><th>run</th><th>agent</th><th>status</th><th>decision / action</th><th>code</th><th>request</th></tr>
+    ${r.log.slice(0, 300).map(x => `<tr><td>${esc(x.key || "")}</td><td>${esc(x.run || "")}</td><td>${esc(x.agent || "")}</td><td>${esc(x.status ?? x.op ?? "")}</td>
+      <td class="${esc(x.action || x.decision || "")}">${esc(x.decision || "")}${x.action && x.action !== x.decision ? " → " + esc(x.action) : ""}</td><td>${esc(x.code || "")}</td>
+      <td>${x.request_id ? `<a href="#" data-req="${esc(x.request_id)}">open</a>` : ""}</td></tr>`).join("")}</table></div>`;
+  if (r.protected_project_id) h += `<h3>7. Evidence</h3><p><button class="b" data-ev="${esc(r.protected_project_id)}">Download evidence package (protected project)</button> <span class="mut">or open any request above for its full trace</span></p>`;
+  rv.innerHTML = h + "</div>";
+  rv.querySelectorAll("[data-req]").forEach(a => a.onclick = e => { e.preventDefault(); openRequest(a.dataset.req); });
+  rv.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => exportEvidence(b.dataset.ev, ""));
+  rv.querySelectorAll("[data-goto]").forEach(a => a.onclick = e => { e.preventDefault(); show(a.dataset.goto); });
+  rv.querySelectorAll("[data-twin]").forEach(tr => tr.onclick = async () => {
+    show("twin"); await loadProjects(); $("#twinProject").value = r.protected_project_id; twinRun = tr.dataset.twin; loadTwin(); });
+  const gl = $("#goLive"); if (gl) gl.onclick = () => runScenario("runaway_research_agent", true);
+}
+
+async function loadRuns() {
+  const runs = labRuns = (await api("/admin/lab/runs?limit=50")).runs;
+  if (!runs.length) { $("#runsTable").innerHTML = `<tr><td class="mut">No lab runs yet.</td></tr>`; return; }
+  $("#runsTable").innerHTML = `<tr><th>started (UTC)</th><th>scenario</th><th>mode</th><th>status</th><th>by</th><th>prevented</th></tr>` +
+    runs.map(r => `<tr class="click" data-id="${esc(r.id)}"><td>${esc(String(r.started_at).slice(0, 19))}</td><td>${esc(r.scenario)}</td>
+      <td>${tag(r.mode === "live" ? "LIVE_PROVIDER" : "MOCK_PROVIDER")}</td><td>${esc(r.status)}</td><td>${esc(r.started_by)}</td>
+      <td>${r.summary && r.summary.spend_prevented_usd != null ? usd(r.summary.spend_prevented_usd) : ""}</td></tr>`).join("");
+  $("#runsTable").querySelectorAll("tr.click").forEach(tr => tr.onclick = () => {
+    const r = runs.find(x => x.id === tr.dataset.id), sec = SECTION_OF[r.scenario] || "attacks";
+    if (sec !== tab) show(sec);
+    pollRun(r.id, runViewFor(r.scenario)); });
+}
+
+// ---------------------------------------------------------------- ledger
+$("#ledProject").onchange = loadLedger; $("#ledRefresh").onclick = loadLedger;
+function loadLedger() { return guard($("#ledView"), ledgerInner); }
+async function ledgerInner() {
+  await loadProjects();
+  const pid = $("#ledProject").value;
+  if (!pid) { $("#ledView").innerHTML = `<p class="mut">No projects yet. Create one with <code>python -m app.gateway.cli create-project --mock --with-key</code> or run a lab scenario.</p>`; return; }
+  const [u, rec] = await Promise.all([api(`/admin/projects/${pid}/usage?limit=200`), api(`/admin/projects/${pid}/reconciliation`)]);
+  const order = {project: 0, key: 1, agent: 2, run: 3};
+  const budgets = u.budgets.sort((a, b) => (order[a.scope_type] - order[b.scope_type]) || String(a.scope_key).localeCompare(b.scope_key));
+  $("#ledView").innerHTML = `<div class="kv" style="margin:8px 0"><div>project</div><div>${esc(u.project.name)} <code>${esc(pid)}</code> · provider mode <b class="${esc(u.project.provider_mode)}">${esc(u.project.provider_mode)}</b></div>
+      <div>reconciliation</div><div>${rec.consistent ? "<span class='ok'>consistent</span>" : "<span class='bad'>INCONSISTENT</span>"} · project spent ${usd(rec.project_spent_usd)} · overage ${usd(rec.overage_usd)}</div></div>
+    <h3>Budgets: project → key → agent → run (click a run for its tree)</h3><div class="scroll"><table>
+    <tr><th>scope</th><th>key</th><th>parent</th><th>period</th><th>limit</th><th>spent</th><th>reserved</th><th>requests</th><th>children</th><th>status</th></tr>
+    ${budgets.map(b => `<tr ${b.scope_type === "run" ? `class="click" data-run="${esc(b.scope_key)}"` : ""}><td>${esc(b.scope_type)}</td><td><code>${esc(b.scope_key)}</code></td><td>${esc(b.parent_key || "")}</td>
+      <td>${esc(b.period)}</td><td>${usd(b.limit_usd)}</td><td>${usd(b.spent_usd)}</td><td>${usd(b.reserved_usd)}</td>
+      <td>${esc(b.request_count)}${b.request_limit != null ? " / " + esc(b.request_limit) : ""}</td><td>${b.child_count != null ? esc(b.child_count) + (b.child_limit != null ? " / " + esc(b.child_limit) : "") : ""}</td>
+      <td>${esc(b.status)}</td></tr>`).join("")}</table></div>
+    <div id="treeView"></div>
+    <h3>Requests (${u.requests.length}, newest first)</h3><div class="scroll" style="max-height:420px"><table>
+    <tr><th>time</th><th>source</th><th>run</th><th>agent</th><th>model</th><th>decision</th><th>charged</th><th>usage source</th><th>status</th></tr>
+    ${u.requests.length ? "" : `<tr><td colspan="9" class="mut">No requests in this project yet.</td></tr>`}
+    ${u.requests.map(r => `<tr class="click" data-req="${esc(r.id)}"><td>${esc(String(r.created_at).slice(11, 19))}</td><td>${tag(execProv(r.execution_mode))}</td><td>${esc(r.run_id || "")}</td><td>${esc(r.agent_id || "")}</td>
+      <td>${esc(r.model)}</td><td class="${esc(r.decision)}">${esc(r.decision)}</td><td>${usd(r.actual_usd)} ${r.actual_usd != null ? tag("DERIVED") : ""}</td><td>${esc(r.usage_source || "")}</td><td>${esc(r.status)}</td></tr>`).join("")}</table></div>`;
+  $("#ledView").querySelectorAll("[data-req]").forEach(tr => tr.onclick = () => openRequest(tr.dataset.req));
+  $("#ledView").querySelectorAll("[data-run]").forEach(tr => tr.onclick = () => loadTree(pid, tr.dataset.run));
+}
+const execProv = m => ({live: "LIVE_PROVIDER", mock: "MOCK_PROVIDER"}[m] || "UNVERIFIED");
+async function loadTree(pid, run) {
+  $("#treeView").innerHTML = LOADING;
+  let t;
+  try { t = await api(`/admin/projects/${pid}/runs/${encodeURIComponent(run)}`); }
+  catch (e) { $("#treeView").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  const node = n => `<li><code>${esc(n.run_id)}</code> own ${usd(n.own.spent_usd)} (${n.own.requests} req; agents ${esc(Object.keys(n.own.by_agent || {}).join(", "))})
+     · subtree ${usd(n.subtree_spent_usd)} · budget ${n.budget ? usd(n.budget.spent_usd) + " / " + (n.budget.limit_usd != null ? usd(n.budget.limit_usd) : "no limit") : "none"}
+     · ${n.budget_matches_request_log ? "<span class='ok'>matches request log</span>" : "<span class='bad'>differs from request log</span>"}
+     ${n.children && n.children.length ? `<ul>${n.children.map(node).join("")}</ul>` : ""}</li>`;
+  $("#treeView").innerHTML = `<h3>Run tree: ${esc(run)} ${tag("DERIVED")}</h3><div class="scroll"><ul>${node(t)}</ul></div>`;
+}
+
+// ---------------------------------------------------------------- twin
+$("#twinProject").onchange = () => { twinRun = null; loadTwin(); };
+let twinRun = null, twinTimer = null;
+async function loadTwin() { await guard($("#twinView"), twinInner); loadSection("twin"); }
+async function twinInner() {
+  await loadProjects();
+  const pid = $("#twinProject").value;
+  if (!pid) { $("#twinView").innerHTML = `<p class="mut">No projects yet.</p>`; return; }
+  const a = await api(`/admin/projects/${pid}/prediction-accuracy`);
+  $("#twinView").innerHTML = `<div class="kv"><div>completed runs</div><div>${a.completed_runs}</div>
+      <div>MAPE</div><div>${a.mape_pct ?? "n/a"}${a.mape_pct != null ? "%" : ""}</div><div>underestimation rate</div><div>${a.underestimation_rate ?? "n/a"}</div>
+      <div>range coverage</div><div>${a.range_coverage ?? "n/a"}</div></div>${a.note ? `<p class="warn">${esc(a.note)}</p>` : ""}
+    <h3>Registered runs (click one)</h3>${(a.runs || []).length ? "" : `<p class="mut">No runs registered in this project. Register one with <code>POST /v1/dow/runs</code> (<code>dow.run(task=...)</code>) or run the demonstration below.</p>`}<div class="scroll"><table><tr><th>run</th><th>plan</th><th>status</th><th>predicted ${tag("SIMULATED")}</th><th>actual ${tag("DERIVED")}</th><th>enforced</th></tr>
+    ${(a.runs || []).map(r => `<tr class="click" data-run="${esc(r.run_id)}"><td><code>${esc(r.run_id)}</code></td><td>${esc(r.plan)}</td><td>${esc(r.status)}</td><td>${usd(r.predicted_usd)}</td><td>${usd(r.actual_usd)}</td><td>${r.enforced ? "yes" : "no"}</td></tr>`).join("")}</table></div>
+    <div id="twinRun"></div>`;
+  $("#twinView").querySelectorAll("[data-run]").forEach(tr => tr.onclick = () => { twinRun = tr.dataset.run; loadTwinRun(); });
+  if (twinRun) loadTwinRun();
+}
+function pair(o, a, money) { const f = money ? usd : v => esc(v); return `${f(o)} <span class="mut">/ ${f(a)}</span>`; }
+async function loadTwinRun() {
+  clearTimeout(twinTimer);
+  const pid = $("#twinProject").value, run = twinRun;
+  if (!run || tab !== "twin") return;
+  let c;
+  try { c = await api(`/admin/projects/${pid}/twin/${encodeURIComponent(run)}`); } catch (e) { $("#twinRun").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  const b = c.before, d = c.during, af = c.after, pv = d.progress_vs_plan;
+  let h = `<div class="card" style="margin-top:12px"><h2>${esc(run)} <span class="mut">${esc(c.status)}</span></h2>
+    <h3>Before execution ${tag("SIMULATED")}</h3>
+    <p>Stored ${esc(String(b.stored_at).slice(0, 19))} UTC, ${b.stored_before_first_request ? "<span class='ok'>before the run's first request</span>" : "<span class='bad'>AFTER the first request</span>"}.
+      Task: ${esc(b.task.description)} (${esc(b.task.complexity_level)}, context ${esc(b.task.context_length)}).</p>
+    ${b.selection ? `<p>Selection: <code>${esc(b.selection.basis)}</code>${{no_admissible_plan: " <span class='bad'>HELD: no plan satisfies both policies; nothing runs until an operator decides</span>", requested_plan_rejected: " <span class='bad'>HELD: the requested plan is not admissible</span>", fallback_no_admissible_plan: " <span class='warn'>(registered before fail-closed selection: the cheapest plan was used)</span>"}[b.selection.basis] || ""}${b.selection.held_reason ? `<br><span class="warn">${esc(b.selection.held_reason)}</span>` : ""}${c.resolution ? `<br>Resolved by ${esc(c.resolved_by)}: <code>${esc(JSON.stringify(c.resolution))}</code>` : ""}<br><span class="mut">${esc(b.selection.explanation)}</span></p>` : ""}
+    ${b.plans ? `<div class="scroll"><table><tr><th>plan</th><th>model</th><th>calls</th><th>input tok</th><th>output tok</th><th>retries</th><th>predicted</th><th>range</th><th>twin policy</th><th>gateway policy</th></tr>
+      ${b.plans.map(p => `<tr${p.selected ? " style='font-weight:600'" : ""}><td>${esc(p.plan_name)}${p.selected ? " ✓ selected" : ""}</td><td>${esc(p.model)}</td>
+        <td>${p.assumptions.llm_calls}</td><td>${p.assumptions.input_tokens}</td><td>${p.assumptions.output_tokens}</td><td>${p.assumptions.retries}</td>
+        <td>${usd(p.predicted_usd)}</td><td>${usd(p.lower_usd)}–${usd(p.upper_usd)}</td>
+        <td>${p.twin_policy.admissible ? "<span class='ok'>admissible</span>" : `<span class='warn'>rejected</span><br><span class='mut'>${esc(p.twin_policy.rejections.join("; "))}</span>`}</td>
+        <td>${p.gateway_policy ? (p.gateway_policy.fits ? `<span class='ok'>fits</span> <span class="mut">run budget ${usd(p.gateway_policy.run_limit_usd)}, ${p.gateway_policy.run_request_limit} req</span>` : `<span class='bad'>${esc(p.gateway_policy.problems.join("; "))}</span>`) : "n/a"}</td></tr>`).join("")}</table></div>`
+      : `<p class="mut">Registered before Phase 4.8: only the selected plan was stored.</p>`}
+    <p>Enforced budget: ${b.enforced ? `${usd(b.run_limit_usd)} and ${esc(b.run_request_limit)} requests (upper × margin ${esc(b.margin)})` : "not enforced"}</p>
+    <h3>During execution ${tag("DERIVED")} <span class="mut">from the request log${c.status === "open" ? ", refreshing" : ""}</span></h3>
+    <div class="kv"><div>LLM calls / plan</div><div>${pv ? pair(pv.llm_calls[0], pv.llm_calls[1]) : d.llm_calls}</div>
+      <div>input tokens / plan</div><div>${pv ? pair(pv.input_tokens[0], pv.input_tokens[1]) : d.input_tokens}</div>
+      <div>output tokens / plan</div><div>${pv ? pair(pv.output_tokens[0], pv.output_tokens[1]) : d.output_tokens}</div>
+      <div>retries observed / plan</div><div>${pv ? pair(pv.retries[0], pv.retries[1]) : d.retries_observed} <span class="mut">(${esc(d.retries_note)})</span></div>
+      <div>steps (requests)</div><div>${d.requests} (${d.refused} refused, ${d.failed_calls} failed, ${d.in_flight} in flight)</div>
+      <div>cost / plan upper</div><div>${pv ? pair(m2u(pv.spent_micros[0]), m2u(pv.spent_micros[1]), true) : usd(d.spent_usd)}</div>
+      <div>policy decisions</div><div>${Object.entries(d.decisions).map(([k, v]) => `<span class="${esc(k)}">${esc(k)} ${v}</span>`).join(" ")} ${Object.entries(d.interventions).map(([k, v]) => `<code>${esc(k)}</code>×${v}`).join(" ")}</div>
+      <div>run budget</div><div>${d.budget ? `${usd(m2u(d.budget.spent_micros))} of ${d.budget.limit_micros != null ? usd(m2u(d.budget.limit_micros)) : "no limit"}, ${d.budget.request_count}${d.budget.request_limit != null ? " / " + d.budget.request_limit : ""} requests; ${d.budget_matches_request_log ? "<span class='ok'>matches request log</span>" : "<span class='bad'>differs from request log</span>"}` : "n/a"}</div></div>`;
+  if (af) {
+    h += `<h3>After execution ${tag("DERIVED")}</h3><div class="kv">
+      <div>predicted</div><div>${usd(b.predicted_usd)} (range ${usd(b.lower_usd)}–${usd(b.upper_usd)})</div>
+      <div>actual</div><div>${usd(af.actual_usd)} <span class="mut">${esc(af.actual_source)}; request log ${usd(af.request_log_usd)}</span></div>
+      <div>absolute error</div><div>${usd(af.abs_error_usd)} (signed ${usd(af.signed_error_usd)})</div>
+      <div>percentage error</div><div>${af.pct_error != null ? esc(af.pct_error) + "% of actual" : "n/a (actual is 0)"}</div>
+      <div>underestimated</div><div>${af.underestimated ? "<span class='bad'>YES: the run cost more than predicted</span>" : "<span class='ok'>no</span>"}</div>
+      <div>inside predicted range</div><div>${af.within_range ? "yes" : "no"}</div></div>
+      ${af.alternatives && af.alternatives.length ? `<h3>Compared with the simulated alternatives</h3><p class="mut">${esc(af.alternatives_note)}</p><table>
+        <tr><th>plan</th><th>ran</th><th>its prediction</th><th>its error vs this run</th><th>this run's tokens at its model price</th></tr>
+        ${af.alternatives.map(x => `<tr><td>${esc(x.plan_name)} <span class="mut">${esc(x.model)}</span></td><td>${x.executed ? "yes" : "no"}</td><td>${usd(x.predicted_usd)} ${tag("SIMULATED")}</td>
+          <td>${x.prediction_vs_this_run.pct_error ?? "n/a"}%${x.prediction_vs_this_run.underestimated ? " <span class='warn'>under</span>" : ""}</td>
+          <td>${usd(x.same_tokens_at_this_model_usd)} ${tag("DERIVED")}</td></tr>`).join("")}</table>` : ""}`;
+  }
+  $("#twinRun").innerHTML = h + "</div>";
+  if (c.status === "open") twinTimer = setTimeout(loadTwinRun, 1500);
+}
+
+// ---------------------------------------------------------------- human approval
+async function loadApprovals() {
+  await Promise.all([guard($("#apList"), approvalsInner), guard($("#heldList"), heldInner)]);
+  loadSection("approvals");
+}
+const busy = el => el.contains(document.activeElement) && ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName);
+setInterval(() => { if (tab === "approvals" && token && !document.hidden) {
+  if (!busy($("#apList"))) guard($("#apList"), approvalsInner, false);
+  if (!busy($("#heldList"))) guard($("#heldList"), heldInner, false); } }, 3000);
+function note(el, msg, cls) { el.insertAdjacentHTML("afterbegin", `<p class="${cls}">${esc(msg)}</p>`); }
+async function approvalsInner() {
+  await loadProjects();
+  const ap = (await api("/admin/approvals?status=pending")).approvals;
+  const can = me && ["operator", "admin"].includes(me.role);
+  $("#apList").innerHTML = ap.length ? `<div class="scroll"><table><tr><th>approval</th><th>requested by</th><th>budget exhausted</th><th>current spend</th><th>projected</th>
+      <th>requested extension</th><th>expires (UTC)</th><th>blocked</th><th>decision</th></tr>${ap.map(a => `<tr><td><code>${esc(a.id)}</code><br><span class="mut">${esc(pname(a.project_id))}</span></td>
+      <td>${a.requested_by ? `run <code>${esc(a.requested_by.run_id || "none")}</code><br>agent <code>${esc(a.requested_by.agent_id || "none")}</code>` : "n/a"}</td>
+      <td>${esc(a.scope_type)} <code>${esc(a.scope_key)}</code> (${esc(a.period)})<br><span class="mut">${esc((a.reason || {}).message || "")}</span></td>
+      <td>${usd(a.spent_usd)} / ${usd(a.limit_usd)}</td><td>${usd(a.projected_usd)} ${tag("DERIVED")}</td><td>${usd(a.suggested_usd)}</td><td>${esc(String(a.expires_at).slice(0, 19))}</td>
+      <td>${esc(a.blocked_requests ?? "")}</td>
+      <td class="row">${can ? `<input size="6" placeholder="$ amount" data-amt="${esc(a.id)}"><button class="b p" data-ok="${esc(a.id)}">Approve</button><button class="b" data-no="${esc(a.id)}">Reject</button>` : `<span class="mut">needs the operator role</span>`}</td></tr>`).join("")}</table></div>
+      <p class="mut">Decisions are recorded with the signed-in operator's identity (${esc(me.name)}, ${esc(me.role)}).</p>`
+    : `<p class="mut">No pending approvals. A request is held when a budget refuses it on a project with
+       <code>approval_max_extension_usd</code> set; the demonstration below and the Runaway Research Agent create one.</p>`;
+  const decide = async (id, ok, btn) => {
+    const amt = $(`[data-amt="${CSS.escape(id)}"]`).value;
+    btn.disabled = true; btn.textContent = ok ? "Approving…" : "Rejecting…";
+    try { await api(`/admin/approvals/${encodeURIComponent(id)}/${ok ? "approve" : "reject"}`, {method: "POST", body: JSON.stringify(amt ? {amount_usd: Number(amt)} : {})}); }
+    catch (e) { await approvalsInner(); note($("#apList"), e.message, "err"); return; }
+    await approvalsInner(); note($("#apList"), `${ok ? "Approved" : "Rejected"} ${id}; recorded in the audit log.`, "ok");
+  };
+  $("#apList").querySelectorAll("[data-ok]").forEach(b => b.onclick = () => decide(b.dataset.ok, true, b));
+  $("#apList").querySelectorAll("[data-no]").forEach(b => b.onclick = () => decide(b.dataset.no, false, b));
+}
+async function heldInner() {
+  const held = (await api("/admin/held-runs")).held_runs;
+  const can = me && ["operator", "admin"].includes(me.role);
+  $("#heldList").innerHTML = held.length ? held.map((h, i) => `<div class="card" style="margin:8px 0">
+      <div class="row"><b><code>${esc(h.run_id)}</code></b><span class="mut">${esc(pname(h.project_id))} · registered ${esc(String(h.created_at).slice(0, 19))} UTC</span></div>
+      <p>Task: ${esc((h.task || {}).description || "")} <span class="mut">(${esc((h.task || {}).complexity_level || "")})</span><br>
+        <span class="warn">${esc((h.selection || {}).held_reason || "")}</span></p>
+      <div class="scroll"><table><tr><th>plan</th><th>model</th><th>predicted ${tag("SIMULATED")}</th><th>upper</th><th>twin policy</th><th>gateway checks</th></tr>
+      ${(h.plans || []).map(p => `<tr><td>${esc(p.plan_name)}</td><td>${esc(p.model)}</td><td>${usd(p.predicted_usd)}</td><td>${usd(p.upper_usd)}</td>
+        <td>${p.twin_policy.admissible ? "<span class='ok'>admissible</span>" : `<span class='warn'>rejected</span><br><span class="mut">${esc(p.twin_policy.rejections.join("; "))}</span>`}</td>
+        <td>${p.gateway_policy ? (p.gateway_policy.fits ? "<span class='ok'>fits</span>" : `<span class='bad'>${esc(p.gateway_policy.problems.join("; "))}</span>`) : "n/a"}</td></tr>`).join("")}</table></div>
+      ${can ? `<div class="row" style="margin-top:6px"><select data-plan="${i}">${(h.plans || []).map(p => `<option>${esc(p.plan_name)}</option>`).join("")}</select>
+        <input data-note="${i}" placeholder="note (audited)" style="flex:1;min-width:160px">
+        <button class="b p" data-approve="${i}">Approve plan</button><button class="b" data-reject="${i}">Reject run</button></div>
+        <p class="mut">Approving a plan the twin's policy rejected is an audited operator override; the gateway's hard checks still apply.</p>`
+        : `<p class="mut">Deciding needs the operator role.</p>`}</div>`).join("")
+    : `<p class="mut">No held runs. A run is held when <code>POST /v1/dow/runs</code> finds no admissible plan; the Digital Twin demonstration holds one.</p>`;
+  const resolve = async (i, approve, btn) => {
+    const h = held[i], body = {decision: approve ? "approve_plan" : "reject", note: $(`[data-note="${i}"]`).value || null};
+    if (approve) body.plan_name = $(`[data-plan="${i}"]`).value;
+    btn.disabled = true;
+    try { await api(`/admin/projects/${encodeURIComponent(h.project_id)}/runs/${encodeURIComponent(h.run_id)}/resolve`, {method: "POST", body: JSON.stringify(body)}); }
+    catch (e) { await heldInner(); note($("#heldList"), e.message, "err"); return; }
+    await heldInner(); note($("#heldList"), `${approve ? "Approved " + body.plan_name + " for" : "Rejected"} run ${h.run_id}; recorded in the audit log.`, "ok");
+  };
+  $("#heldList").querySelectorAll("[data-approve]").forEach(b => b.onclick = () => resolve(+b.dataset.approve, true, b));
+  $("#heldList").querySelectorAll("[data-reject]").forEach(b => b.onclick = () => resolve(+b.dataset.reject, false, b));
+}
+
+// ---------------------------------------------------------------- evidence & audit
+$("#evProject").onchange = loadEvidence;
+$("#evExport").onclick = () => exportEvidence($("#evProject").value, $("#evRun").value.trim());
+function loadEvidence() { return guard($("#auditWrap"), evidenceInner); }
+async function evidenceInner() {
+  await loadProjects();
+  const pid = $("#evProject").value;
+  $("#evExport").disabled = !pid;
+  if (!pid) { $("#auditWrap").innerHTML = `<p class="mut">No projects yet.</p>`; return; }
+  const au = (await api(`/admin/projects/${pid}/audit?limit=100`)).events;
+  $("#auditWrap").innerHTML = au.length ? `<table><tr><th>at (UTC)</th><th>actor</th><th>role / method</th><th>action</th><th>target</th><th>details</th></tr>` +
+    au.map(e => `<tr><td>${esc(String(e.created_at).slice(0, 19))}</td><td>${esc(e.actor)}</td><td>${esc(e.actor_role || "")} / ${esc(e.auth_method || "")}</td>
+      <td><code>${esc(e.action)}</code></td><td><code>${esc(e.target || "")}</code></td><td><code>${esc(JSON.stringify(e.details))}</code></td></tr>`).join("") + `</table>`
+    : `<p class="mut">No audit events for this project yet.</p>`;
+}
+
+async function exportEvidence(pid, run) {
+  if (tab !== "evidence") show("evidence");
+  $("#evOut").textContent = "Building package…";
+  try {
+    const r = await fetch(`/admin/projects/${encodeURIComponent(pid)}/evidence` + (run ? "?run_id=" + encodeURIComponent(run) : ""), {headers: {"Authorization": "Bearer " + token}});
+    if (!r.ok) throw new Error(r.status + " " + await r.text());
+    const sha = r.headers.get("X-DoW-Manifest-SHA256"), blob = await r.blob();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `dow-evidence-${pid}${run ? "-" + run : ""}.zip`; a.click();
+    $("#evOut").innerHTML = `Downloaded. manifest.json SHA-256 <code>${esc(sha)}</code> (this export is recorded in the audit log).`;
+  } catch (e) { $("#evOut").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+}
+
+if (token) useToken(token);
+</script>
+</body>
+</html>

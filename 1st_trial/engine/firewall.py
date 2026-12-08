@@ -216,8 +216,9 @@ class RuntimeEconomicFirewall:
             return decision, None
 
         if not provider_func:
-            # Default simulation provider function
-            provider_func = lambda: {"status": "success", "result": f"Executed {action.action_type} via {action.provider}"}
+            # No provider bound: dry-run mode. The action is authorized and its estimated
+            # cost is booked to the ledger, but nothing external is called.
+            provider_func = lambda: {"status": "dry_run", "result": f"Authorized {action.action_type} via {action.provider} (no provider bound)"}
 
         result = None
         try:
@@ -238,9 +239,10 @@ class RuntimeEconomicFirewall:
                 raise RuntimeError("Simulated ledger storage failure")
 
             if action.action_type == "llm_call" or action.provider == "gemini":
+                session = self.get_session(execution_id)
                 usage_event = UsageEvent.create_llm_event(
                     execution_id=execution_id,
-                    model=action.model or "gemini-2.5-flash",
+                    model=action.model or (session.selected_plan.selected_model if session else ""),
                     input_tokens=action.input_tokens,
                     output_tokens=action.output_tokens,
                     actual_cost=actual_cost_override

@@ -1,9 +1,14 @@
 import json
+import logging
 import os
-from typing import Any
+from typing import Any, Optional
 
 from dotenv import load_dotenv
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
+
+if os.getenv("DOW_DOTENV", "1") != "0":  # DOW_DOTENV=0: ignore any .env file (tests, CI)
+    load_dotenv()
+logger = logging.getLogger("ai_analyzer")
 try:
     from google import genai
     from google.genai import types
@@ -23,7 +28,7 @@ if HAS_GENAI and GEMINI_API_KEY:
     except Exception:
         client = None
 
-MODEL = "gemini-2.5-flash"
+MODEL = os.getenv("DOW_ANALYZER_MODEL", "gemini-2.5-flash")
 
 
 # --------------------------------------------------
@@ -44,9 +49,51 @@ class SecurityAnalysis(BaseModel):
 # Gemini security analysis
 # --------------------------------------------------
 
+ACTION_MAP = {"ALLOW": "ALLOW", "WARN": "WARN", "THROTTLE": "THROTTLE", "RESTRICT": "RESTRICT", "BLOCK": "BLOCK"}
+
+DETECTOR_TO_ATTACK_TYPE = {
+    "request_flood": "request_flood",
+    "token_explosion": "token_explosion",
+    "cost_acceleration": "cost_acceleration",
+    "tool_abuse": "tool_abuse",
+    "model_escalation": "runaway_agent",
+    "retry_storm": "runaway_agent",
+}
+
+
+def deterministic_analysis(risk: dict[str, Any], decision: dict[str, Any]) -> SecurityAnalysis:
+    """Analysis built purely from the backend's detectors, risk engine and policy engine.
+    Used when no Gemini client is configured or the model's answer is unusable."""
+    factors = risk.get("risk_factors", {})
+    detector_scores = {k: v for k, v in factors.items() if k in DETECTOR_TO_ATTACK_TYPE}
+    fired = [k for k, v in detector_scores.items() if v >= 50]
+    if not fired:
+        attack_type = "none"
+    elif len(fired) == 1:
+        attack_type = DETECTOR_TO_ATTACK_TYPE[fired[0]]
+    else:
+        attack_type = "mixed"
+    metrics = risk.get("economic_metrics", {})
+    reasons = decision.get("triggered_detectors") or ["No detector exceeded its baseline threshold."]
+    tte = metrics.get("time_to_exhaustion_minutes")
+    return SecurityAnalysis(
+        attack_detected=bool(fired),
+        risk_score=float(risk.get("risk_score", 0.0)),
+        confidence=float(risk.get("detection_confidence", 0.0)),
+        attack_type=attack_type,
+        reasoning="Deterministic analysis: " + " ".join(reasons),
+        economic_threat=(
+            f"Burn rate ${metrics.get('projected_cost_1h', 0):.4f}/h, projected ${metrics.get('projected_cost_24h', 0):.4f} over 24h; "
+            + (f"budget exhausted in {tte:.0f} min at this rate." if tte is not None else "no active spend.")
+        ),
+        recommended_action=ACTION_MAP.get(decision.get("action", "ALLOW"), "WARN"),
+    )
+
+
 def analyze_with_ai(
     telemetry: dict[str, Any],
     economic_metrics: dict[str, Any],
+    fallback: Optional[SecurityAnalysis] = None,
 ) -> SecurityAnalysis:
 
     prompt = f"""
@@ -116,27 +163,27 @@ TELEMETRY:
 """
 
     if client is None:
-        burn = float(economic_metrics.get("burn_rate", 0.0) or 0.0)
-        is_attack = burn > 5.0
-        return SecurityAnalysis(
-            attack_detected=is_attack,
-            risk_score=min(100.0, max(10.0, burn * 12.0)),
-            confidence=92.0,
-            attack_type="cost_acceleration" if is_attack else "none",
-            reasoning="Automated heuristic risk evaluation based on observed agent spend rate and trajectory metrics.",
-            economic_threat="High burn rate threatens budget depletion" if is_attack else "Normal within budget bounds",
-            recommended_action="THROTTLE" if is_attack else "ALLOW",
+        if fallback is None:
+            raise RuntimeError("Gemini client not configured and no deterministic fallback supplied")
+        return fallback
+
+    try:
+        response = client.models.generate_content(
+            model=MODEL,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.1,
+            ),
         )
-
-    response = client.models.generate_content(
-        model=MODEL,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.1,
-        ),
-    )
-
-    result = json.loads(response.text)
-
-    return SecurityAnalysis(**result)
+        result = SecurityAnalysis(**json.loads(response.text))
+        if result.recommended_action not in ACTION_MAP:
+            raise ValueError(f"Unexpected action {result.recommended_action}")
+        return result
+    except (ValueError, ValidationError, json.JSONDecodeError) as exc:
+        logger.warning("Gemini analysis unusable (%s); using deterministic analysis", exc)
+    except Exception as exc:
+        logger.warning("Gemini call failed (%s); using deterministic analysis", exc)
+    if fallback is None:
+        raise RuntimeError("Gemini analysis failed and no deterministic fallback supplied")
+    return fallback

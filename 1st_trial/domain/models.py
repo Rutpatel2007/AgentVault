@@ -99,6 +99,10 @@ class PlanOption(BaseModel):
     is_policy_admissible: bool = True
     rejection_reasons: List[str] = Field(default_factory=list)
     usage_breakdown: Dict[str, Any] = Field(default_factory=dict)
+    # Cost envelope: lower = no retries fire, upper = every budgeted retry re-issues an average LLM call.
+    cost_range_lower: float = 0.0
+    cost_range_upper: float = 0.0
+    score_factors: Dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("expected_llm_calls", "expected_input_tokens", "expected_output_tokens", "expected_tool_calls", "expected_retries", "expected_steps")
     @classmethod

@@ -48,6 +48,16 @@ def get_wallet_image():
         return FileResponse(wallet_path, media_type="image/png")
     raise HTTPException(status_code=404, detail="wallet.png asset not found")
 
+from providers.pricing import ProviderPricingConfig
+
+@app.get("/digital-twin/policy/default")
+def api_default_policy():
+    return EnterprisePolicy().model_dump()
+
+@app.get("/digital-twin/pricing")
+def api_pricing():
+    return ProviderPricingConfig.as_dict()
+
 class SimulateRequest(BaseModel):
     task: Task
     policy: Optional[EnterprisePolicy] = None
@@ -139,11 +149,11 @@ def api_record_usage_event(event: UsageEvent):
 @app.get("/digital-twin/runtime/ledger-state/{execution_id}")
 def api_get_ledger_state(execution_id: str):
     try:
-        summary = DigitalTwinFacade.get_ledger_state(execution_id)
-        if summary["event_count"] == 0 and summary["max_budget"] == 0.0:
-            # Check if session exists
-            session = DigitalTwinFacade.start_execution_session # facade access check
-        return summary
+        if DigitalTwinFacade.get_session(execution_id) is None:
+            raise HTTPException(status_code=404, detail=f"Execution session '{execution_id}' not found")
+        return DigitalTwinFacade.get_ledger_state(execution_id)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Ledger retrieval error: {str(e)}")
 

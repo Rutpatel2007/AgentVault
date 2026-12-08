@@ -3,163 +3,147 @@
 (function () {
   'use strict';
 
-  // Demo Dataset matching PostgreSQL Schema (public.agents, usage_events, attack_events, risk_snapshots, policy_actions)
-  const DemoData = {
-    agents: [
-      {
-        id: "ag_8801_cs",
-        name: "Customer Support Agent",
-        model: "gemini-2.5-flash",
-        budget: 100.00,
-        status: "active",
-        created_at: "2026-09-06T10:00:00Z",
-        actual_spend: 14.2800,
-        risk_score: 28,
-        risk_level: "low",
-        burn_rate: 1.85,
-        projected_1h: 1.85,
-        projected_24h: 44.40,
-        time_to_exhaustion: 2780 // minutes
-      },
-      {
-        id: "ag_8802_code",
-        name: "Code Assistant Agent",
-        model: "gemini-3.1-pro",
-        budget: 150.00,
-        status: "active",
-        created_at: "2026-09-06T11:30:00Z",
-        actual_spend: 28.4400,
-        risk_score: 65,
-        risk_level: "high",
-        burn_rate: 5.40,
-        projected_1h: 5.40,
-        projected_24h: 129.60,
-        time_to_exhaustion: 1350
-      },
-      {
-        id: "ag_8803_fin",
-        name: "Finance Analytics Bot",
-        model: "gemini-2.5-flash-lite",
-        budget: 50.00,
-        status: "paused",
-        created_at: "2026-09-06T12:15:00Z",
-        actual_spend: 6.0000,
-        risk_score: 15,
-        risk_level: "low",
-        burn_rate: 0.40,
-        projected_1h: 0.40,
-        projected_24h: 9.60,
-        time_to_exhaustion: 6600
-      }
-    ],
-
-    usageEvents: [
-      { id: "evt_9901", agent_id: "ag_8801_cs", agent_name: "Customer Support Agent", timestamp: "2026-09-06T18:30:12Z", model: "gemini-2.5-flash", input_tokens: 14200, output_tokens: 3800, tool_calls: 2, latency_ms: 640, estimated_cost: 0.0022, actual_cost: 0.0022, operation: "generate_content", provider: "gemini" },
-      { id: "evt_9902", agent_id: "ag_8801_cs", agent_name: "Customer Support Agent", timestamp: "2026-09-06T18:32:45Z", model: "serpapi", input_tokens: 0, output_tokens: 0, tool_calls: 1, latency_ms: 310, estimated_cost: 0.0100, actual_cost: 0.0100, operation: "search", provider: "serpapi" },
-      { id: "evt_9903", agent_id: "ag_8802_code", agent_name: "Code Assistant Agent", timestamp: "2026-09-06T18:35:00Z", model: "gemini-3.1-pro", input_tokens: 42000, output_tokens: 12500, tool_calls: 5, latency_ms: 1820, estimated_cost: 0.1150, actual_cost: 0.1150, operation: "generate_content", provider: "gemini" },
-      { id: "evt_9904", agent_id: "ag_8802_code", agent_name: "Code Assistant Agent", timestamp: "2026-09-06T18:38:22Z", model: "code_sandbox", input_tokens: 0, output_tokens: 0, tool_calls: 2, latency_ms: 450, estimated_cost: 0.0100, actual_cost: 0.0100, operation: "execute", provider: "code_sandbox" },
-      { id: "evt_9905", agent_id: "ag_8803_fin", agent_name: "Finance Analytics Bot", timestamp: "2026-09-06T18:40:11Z", model: "elevenlabs", input_tokens: 0, output_tokens: 0, tool_calls: 1, latency_ms: 920, estimated_cost: 0.0300, actual_cost: 0.0300, operation: "text_to_speech", provider: "elevenlabs" }
-    ],
-
-    attackEvents: [
-      { id: "atk_101", agent_id: "ag_8802_code", agent_name: "Code Assistant Agent", timestamp: "2026-09-06T18:10:00Z", attack_type: "DoW Rate Spike", severity: 82, confidence: 94.5, details: { description: "Rapid burst of 45 high-token requests in 10s", blocked_cost: 0.3800 } },
-      { id: "atk_102", agent_id: "ag_8801_cs", agent_name: "Customer Support Agent", timestamp: "2026-09-06T17:45:00Z", attack_type: "Recursive Loop Attack", severity: 78, confidence: 89.0, details: { description: "Hallucinated tool calling loop detected", blocked_cost: 0.2200 } },
-      { id: "atk_103", agent_id: "ag_8802_code", agent_name: "Code Assistant Agent", timestamp: "2026-09-06T16:20:00Z", attack_type: "Model Escalation Exploit", severity: 65, confidence: 91.2, details: { description: "Attempted unpermitted switch to Pro model", blocked_cost: 0.5000 } }
-    ],
-
-    policyActions: [
-      { id: "pa_501", agent_id: "ag_8802_code", timestamp: "2026-09-06T18:38:22Z", action: "block", reason: "Projected cost $1.0700 exceeds selected budget cap $1.0000", risk_score: 82, metadata: { projected_cost: 1.07, max_budget: 1.00 } },
-      { id: "pa_502", agent_id: "ag_8802_code", timestamp: "2026-09-06T18:35:00Z", action: "model_downgrade", reason: "High token burn rate detected. Model downgraded from Gemini Pro to Flash", risk_score: 65, metadata: { previous_model: "gemini-3.1-pro", new_model: "gemini-2.5-flash" } },
-      { id: "pa_503", agent_id: "ag_8801_cs", timestamp: "2026-09-06T18:32:45Z", action: "throttle", reason: "SerpApi search tool frequency exceeded 2 calls/min threshold", risk_score: 45, metadata: { tool: "serpapi", delay_ms: 2000 } },
-      { id: "pa_504", agent_id: "ag_8801_cs", timestamp: "2026-09-06T18:30:12Z", action: "allow", reason: "Action authorized cleanly within budget bounds", risk_score: 15, metadata: { cost: 0.0022 } },
-      { id: "pa_505", agent_id: "ag_8803_fin", timestamp: "2026-09-06T18:25:00Z", action: "warn", reason: "Budget utilization reached 75% boundary", risk_score: 55, metadata: { utilization_pct: 75 } }
-    ]
-  };
-
-  // State Store
+  // State Store. Everything shown in the UI is loaded from the backend; nothing is seeded.
   const State = {
     activeRoute: 'overview',
-    selectedAgentId: "ag_8801_cs",
-    agents: [...DemoData.agents],
-    usageEvents: [...DemoData.usageEvents],
-    attackEvents: [...DemoData.attackEvents],
-    policyActions: [...DemoData.policyActions],
+    selectedAgentId: null,
+    agents: [],
+    usageEvents: [],
+    attackEvents: [],
+    policyActions: [],
+    policyRules: [],
+    summary: null,
+    backendError: null,       // set when /dashboard/overview is unreachable
     simulationResult: null,
-    activeSession: null,
-    firewallDecisions: [
-      { decision: "ALLOW", action_id: "act_001", projected_cost: 0.0122, allowed_budget: 2.00, reasons: [], timestamp: new Date().toISOString() },
-      { decision: "BLOCK", action_id: "act_002", projected_cost: 2.1500, allowed_budget: 2.00, reasons: ["Projected execution cost ($2.1500) exceeds selected plan budget ($2.0000)"], timestamp: new Date(Date.now() - 300000).toISOString() }
-    ],
-    policy: {
-      policy_id: "enterprise_default",
-      max_cost: 2.00,
-      max_steps: 20,
-      max_tool_calls: 10,
-      max_retries: 3,
-      max_tokens: 80000,
-      allowed_models: ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-3.1-pro"],
-      min_quality: 80.0,
-      max_risk: 30.0
-    },
+    simulationError: null,
+    activeSession: null,      // ExecutionSession returned by /digital-twin/runtime/start
+    activeLedger: null,       // /digital-twin/runtime/ledger-state for the active session
+    firewallDecisions: [],    // real FirewallDecision objects returned by the backend
+    firewallError: null,
+    pricing: null,            // /digital-twin/pricing
+    policy: null,             // /digital-twin/policy/default (EnterprisePolicy)
     loading: false
   };
 
-  // API Integration Layer with Fallbacks
-  const API = {
-    async simulateTask(task, policy) {
-      try {
-        const res = await fetch('/digital-twin/simulate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ task, policy })
-        });
-        if (res.ok) return await res.json();
-      } catch (e) {
-        console.warn("Using client simulation fallback:", e);
-      }
-
-      // Client Simulation Fallback
-      return {
-        task: task,
-        policy: policy || State.policy,
-        plans: [
-          { plan_id: "plan_cost_01", plan_name: "Cost Optimized Plan", selected_model: "gemini-2.5-flash-lite", expected_llm_calls: 4, expected_input_tokens: 12000, expected_output_tokens: 3000, expected_tool_calls: 2, expected_retries: 1, expected_steps: 6, estimated_cost: 0.1800, estimated_quality_score: 72.0, estimated_risk_score: 15.0, is_policy_admissible: true, rejection_reasons: [] },
-          { plan_id: "plan_bal_02", plan_name: "Balanced Plan", selected_model: "gemini-2.5-flash", expected_llm_calls: 8, expected_input_tokens: 30000, expected_output_tokens: 6000, expected_tool_calls: 4, expected_retries: 2, expected_steps: 12, estimated_cost: 0.8400, estimated_quality_score: 89.0, estimated_risk_score: 21.0, is_policy_admissible: true, rejection_reasons: [] },
-          { plan_id: "plan_qual_03", plan_name: "Quality Optimized Plan", selected_model: "gemini-3.1-pro", expected_llm_calls: 15, expected_input_tokens: 90000, expected_output_tokens: 20000, expected_tool_calls: 8, expected_retries: 3, expected_steps: 23, estimated_cost: 2.4500, estimated_quality_score: 96.0, estimated_risk_score: 45.0, is_policy_admissible: false, rejection_reasons: ["Estimated cost ($2.4500) exceeds maximum budget ceiling ($2.0000)"] }
-        ],
-        recommended_plan: { plan_id: "plan_bal_02", plan_name: "Balanced Plan", selected_model: "gemini-2.5-flash", estimated_cost: 0.8400, estimated_quality_score: 89.0, estimated_risk_score: 21.0 },
-        selection_explanation: "Plan 'Balanced Plan' SELECTED. It satisfies all enterprise constraints (Cost: $0.84, Quality: Q89, Risk: R21) and provides the optimal quality-to-cost trade-off."
-      };
-    },
-
-    async authorizeAction(action) {
-      try {
-        const res = await fetch('/digital-twin/runtime/authorize-action', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(action)
-        });
-        if (res.ok) return await res.json();
-      } catch (e) {
-        console.warn("Using client authorization fallback:", e);
-      }
-
-      // Authorization Fallback
-      const estCost = action.action_type === 'llm_call' ? 0.08 : (action.units * 0.01);
-      const isBlocked = (action.provider === 'unrecognized_hacked_provider' || estCost > 1.00 || action.model === 'gemini-3.1-pro');
-      return {
-        decision: isBlocked ? "BLOCK" : "ALLOW",
-        execution_id: action.execution_id,
-        action_id: "act_" + Math.random().toString(36).substring(2, 8),
-        reasons: isBlocked ? (action.provider === 'unrecognized_hacked_provider' ? ["Unknown tool provider 'unrecognized_hacked_provider' is not permitted by pricing configuration"] : ["Requested model is not permitted or cost exceeds limit"]) : [],
-        current_actual_cost: 0.48,
-        estimated_action_cost: estCost,
-        projected_cost: 0.48 + estCost,
-        allowed_budget: 2.00,
-        timestamp: new Date().toISOString()
-      };
+  // API Integration Layer. Errors are surfaced to the UI, never replaced with invented data.
+  async function request(method, url, body) {
+    const opts = { method, headers: { 'Content-Type': 'application/json' } };
+    if (body !== undefined) opts.body = JSON.stringify(body);
+    const res = await fetch(url, opts);
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* empty body */ }
+    if (!res.ok) {
+      const detail = data && data.detail ? (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)) : res.statusText;
+      throw new Error(`${res.status}: ${detail}`);
     }
+    return data;
+  }
+
+  const API = {
+    loadOverview() { return request('GET', '/dashboard/overview'); },
+    loadDefaultPolicy() { return request('GET', '/digital-twin/policy/default'); },
+    loadPricing() { return request('GET', '/digital-twin/pricing'); },
+    simulateTask(task, policy) { return request('POST', '/digital-twin/simulate', { task, policy }); },
+    startSession(task, chosenPlanName, policy, agentId) {
+      return request('POST', '/digital-twin/runtime/start', { task, chosen_plan_name: chosenPlanName, policy, agent_id: agentId || null });
+    },
+    authorizeAction(action) { return request('POST', '/digital-twin/runtime/authorize-action', action); },
+    ledgerState(executionId) { return request('GET', `/digital-twin/runtime/ledger-state/${encodeURIComponent(executionId)}`); }
   };
+
+  async function refreshOverview() {
+    try {
+      const data = await API.loadOverview();
+      State.agents = data.agents || [];
+      State.usageEvents = data.usage_events || [];
+      State.attackEvents = data.attack_events || [];
+      State.policyActions = data.policy_actions || [];
+      State.policyRules = data.policy_rules || [];
+      State.summary = data.summary || null;
+      State.backendError = null;
+      if (!State.agents.find(a => a.id === State.selectedAgentId)) {
+        State.selectedAgentId = State.agents.length ? State.agents[0].id : null;
+      }
+    } catch (e) {
+      State.backendError = 'Dashboard data unavailable (' + e.message + '). Start the full backend (backend/app/main.py) to see agent telemetry.';
+    }
+    updateStatusBadge();
+  }
+
+  async function refreshActiveLedger() {
+    if (!State.activeSession) { State.activeLedger = null; return; }
+    try {
+      State.activeLedger = await API.ledgerState(State.activeSession.execution_id);
+    } catch (e) {
+      State.activeLedger = null;
+    }
+  }
+
+  async function bootstrap() {
+    const [policy, pricing] = await Promise.allSettled([API.loadDefaultPolicy(), API.loadPricing()]);
+    if (policy.status === 'fulfilled') State.policy = policy.value;
+    if (pricing.status === 'fulfilled') State.pricing = pricing.value;
+    await refreshOverview();
+    renderCurrentView();
+  }
+
+  function updateStatusBadge() {
+    const el = document.getElementById('systemStatus');
+    if (!el) return;
+    const label = el.querySelector('.status-label');
+    let text = 'PROTECTED';
+    if (State.backendError) text = 'BACKEND OFFLINE';
+    else if (State.summary && State.summary.agents_under_attack > 0) text = `${State.summary.agents_under_attack} AGENT(S) UNDER ATTACK`;
+    if (label) label.textContent = text;
+    const alarm = text !== 'PROTECTED';
+    el.style.color = alarm ? 'var(--status-danger)' : '';
+    el.style.borderColor = alarm ? 'var(--status-danger-border)' : '';
+    el.style.background = alarm ? 'var(--status-danger-bg)' : '';
+  }
+
+  function navigate(route) {
+    if (window.location.pathname.startsWith('/app')) {
+      history.pushState(null, '', '/app/' + route);
+      handleRoute();
+    } else {
+      window.location.hash = '#/' + route;
+    }
+  }
+
+  function esc(value) {
+    return String(value === undefined || value === null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function emptyState(message) {
+    return `<div class="card" style="text-align: center; color: var(--text-tertiary); font-size: 13px; padding: 32px;">${esc(message)}</div>`;
+  }
+
+  function errorBanner(message) {
+    return message ? `<div style="font-size: 12px; color: var(--status-danger); background: var(--status-danger-bg); border: 1px solid var(--status-danger-border); padding: 10px; border-radius: 6px; margin-bottom: 16px;">${esc(message)}</div>` : '';
+  }
+
+  function formatDuration(minutes) {
+    if (minutes === null || minutes === undefined) return 'Not burning';
+    const m = Math.max(0, Math.round(minutes));
+    if (m >= 60 * 24 * 365) return '> 1 year';
+    return `${Math.floor(m / 60)}h ${m % 60}m`;
+  }
+
+  function riskBadgeClass(level) {
+    level = (level || '').toLowerCase();
+    if (level === 'critical' || level === 'high') return 'badge-danger';
+    if (level === 'medium') return 'badge-warning';
+    return 'badge-success';
+  }
+
+  function actionBadgeClass(action) {
+    action = (action || '').toLowerCase();
+    if (action === 'allow') return 'badge-success';
+    if (action === 'block' || action === 'error') return 'badge-danger';
+    return 'badge-warning';
+  }
 
   // Helper Formatting Functions
   function formatCost(amt) { return '$' + (Number(amt) || 0).toFixed(4); }
@@ -227,16 +211,62 @@
 
   // VIEW 1: OVERVIEW / COMMAND CENTER
   function renderOverviewView(container) {
-    const activeAgent = State.agents.find(a => a.id === State.selectedAgentId) || State.agents[0];
-    const totalSpend = State.agents.reduce((sum, a) => sum + a.actual_spend, 0);
-    const totalBudget = State.agents.reduce((sum, a) => sum + a.budget, 0);
-    const totalBlocked = State.policyActions.filter(a => a.action === 'block').length;
-    const totalAllowed = State.policyActions.filter(a => a.action === 'allow').length;
+    if (State.backendError) {
+      container.innerHTML = errorBanner(State.backendError) + emptyState('No telemetry loaded.');
+      return;
+    }
+    if (!State.agents.length) {
+      container.innerHTML = `
+        <div class="section-header"><div>
+          <div class="section-title">Security Control Plane Overview</div>
+          <div class="section-subtitle">Real-time protection status, agent burn rates, and economic resource enforcement</div>
+        </div></div>
+        ${emptyState('No managed agents yet. Register one with POST /agents/ and send telemetry to POST /events/ (or run a WalletBomb scenario with POST /agents/{id}/simulate).')}`;
+      return;
+    }
 
-    const utilPct = Math.min(100, Math.round((activeAgent.actual_spend / activeAgent.budget) * 100));
+    const activeAgent = State.agents.find(a => a.id === State.selectedAgentId) || State.agents[0];
+    const summary = State.summary || {};
+    const totalSpend = summary.total_spend !== undefined ? summary.total_spend : State.agents.reduce((sum, a) => sum + (a.actual_spend || 0), 0);
+    const totalBlocked = summary.blocked_actions || 0;
+    const totalAllowed = summary.allowed_actions || 0;
+    const underAttack = summary.agents_under_attack || 0;
+
+    const utilPct = activeAgent.budget > 0 ? Math.min(100, Math.round((activeAgent.actual_spend / activeAgent.budget) * 100)) : 0;
     let fillClass = 'fill-green';
     if (utilPct > 85) fillClass = 'fill-red';
     else if (utilPct > 65) fillClass = 'fill-amber';
+
+    const session = State.activeSession;
+    const ledger = State.activeLedger;
+    let predictionCard;
+    if (session && ledger) {
+      const range = ledger.predicted_cost_range || {};
+      const dev = ledger.trajectory_deviation_percent;
+      predictionCard = `
+            <div class="grid-3" style="margin-bottom: 16px;">
+              <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 6px; border: 1px solid var(--border-subtle);">
+                <div style="font-size: 11px; color: var(--text-tertiary);">STRATEGY PLAN</div>
+                <div style="font-weight: 700; color: var(--accent-blue); font-size: 14px; margin-top: 4px;">${esc(ledger.plan_name)}</div>
+              </div>
+              <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 6px; border: 1px solid var(--border-subtle);">
+                <div style="font-size: 11px; color: var(--text-tertiary);">PREDICTED COST</div>
+                <div style="font-weight: 700; color: var(--text-primary); font-size: 14px; margin-top: 4px;">${formatCost(ledger.predicted_cost)}</div>
+                <div style="font-size: 10px; color: var(--text-tertiary);">${formatCost(range.lower)} – ${formatCost(range.upper)}</div>
+              </div>
+              <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 6px; border: 1px solid var(--border-subtle);">
+                <div style="font-size: 11px; color: var(--text-tertiary);">OBSERVED (ACTUAL + RESERVED)</div>
+                <div style="font-weight: 700; color: var(--text-primary); font-size: 14px; margin-top: 4px;">${formatCost(ledger.total_committed_cost)}</div>
+              </div>
+            </div>
+            <div style="font-size: 12px; color: var(--text-secondary);">
+              <strong style="color: var(--text-primary);">Trajectory:</strong>
+              ${dev === null || dev === undefined ? `No steps recorded yet (${ledger.total_steps} of ${ledger.expected_steps} expected).` : `${dev > 0 ? '+' : ''}${dev}% vs plan after ${ledger.total_steps} of ${ledger.expected_steps} expected steps.`}
+              Session <span class="mono">${esc(session.execution_id)}</span> is ${esc(ledger.status)}.
+            </div>`;
+    } else {
+      predictionCard = `<div style="font-size: 12px; color: var(--text-tertiary);">No active execution session. Run a Digital Twin simulation and launch a session to compare its prediction with observed spend.</div>`;
+    }
 
     const html = `
       <div class="section-header">
@@ -246,8 +276,9 @@
         </div>
         <div style="display: flex; gap: 10px;">
           <select class="select-ui" id="agentSelectOverview" style="width: 220px;">
-            ${State.agents.map(a => `<option value="${a.id}" ${a.id === activeAgent.id ? 'selected' : ''}>${a.name} (${a.model})</option>`).join('')}
+            ${State.agents.map(a => `<option value="${esc(a.id)}" ${a.id === activeAgent.id ? 'selected' : ''}>${esc(a.name)} (${esc(a.model)})</option>`).join('')}
           </select>
+          <button class="btn-ui btn-ui-secondary btn-ui-sm" id="btnOverviewRefresh">↻ Refresh</button>
           <button class="btn-ui btn-ui-primary btn-ui-sm" id="btnOverviewSimulate">+ Simulate Strategy</button>
         </div>
       </div>
@@ -260,17 +291,17 @@
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Selected Agent Burn Rate</div>
-          <div class="kpi-value" style="color: ${activeAgent.burn_rate > 3.0 ? 'var(--status-warning)' : 'var(--text-primary)'};">$${activeAgent.burn_rate.toFixed(2)}/hr</div>
-          <div class="kpi-subtext">Projected 24h: $${activeAgent.projected_24h.toFixed(2)}</div>
+          <div class="kpi-value" style="color: ${activeAgent.risk_level === 'high' || activeAgent.risk_level === 'critical' ? 'var(--status-warning)' : 'var(--text-primary)'};">$${(activeAgent.burn_rate || 0).toFixed(4)}/hr</div>
+          <div class="kpi-subtext">Projected 24h: $${(activeAgent.projected_24h || 0).toFixed(2)}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Time to Exhaustion</div>
-          <div class="kpi-value">${Math.floor(activeAgent.time_to_exhaustion / 60)}h ${activeAgent.time_to_exhaustion % 60}m</div>
+          <div class="kpi-value">${formatDuration(activeAgent.time_to_exhaustion)}</div>
           <div class="kpi-subtext">Cap: ${formatShortCost(activeAgent.budget)}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Firewall Protection</div>
-          <div class="kpi-value" style="color: var(--status-success);">PROTECTED</div>
+          <div class="kpi-value" style="color: ${underAttack ? 'var(--status-danger)' : 'var(--status-success)'};">${underAttack ? underAttack + ' UNDER ATTACK' : 'PROTECTED'}</div>
           <div class="kpi-subtext">${totalAllowed} Allowed / ${totalBlocked} Blocked</div>
         </div>
       </div>
@@ -281,18 +312,18 @@
           <div class="card">
             <div class="card-header">
               <div class="card-title">Agent Resource & Burn Rate Status</div>
-              <span class="badge ${activeAgent.status === 'active' ? 'badge-success' : 'badge-warning'}">${activeAgent.status.toUpperCase()}</span>
+              <span class="badge ${(activeAgent.status || 'active') === 'active' ? 'badge-success' : 'badge-warning'}">${esc((activeAgent.status || 'active').toUpperCase())}</span>
             </div>
 
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
               <div>
                 <div style="font-size: 11px; color: var(--text-tertiary);">AGENT IDENTITY</div>
-                <div style="font-size: 15px; font-weight: 700; color: var(--text-primary); margin-top: 2px;">${activeAgent.name}</div>
-                <div class="mono" style="font-size: 11px; margin-top: 2px;">Model: ${activeAgent.model}</div>
+                <div style="font-size: 15px; font-weight: 700; color: var(--text-primary); margin-top: 2px;">${esc(activeAgent.name)}</div>
+                <div class="mono" style="font-size: 11px; margin-top: 2px;">Model: ${esc(activeAgent.model)}</div>
               </div>
               <div style="text-align: right;">
                 <div style="font-size: 11px; color: var(--text-tertiary);">RISK SCORE</div>
-                <div style="font-size: 18px; font-weight: 800; color: ${activeAgent.risk_score > 50 ? 'var(--status-danger)' : 'var(--status-success)'};">${activeAgent.risk_score} / 100 (${activeAgent.risk_level.toUpperCase()})</div>
+                <div style="font-size: 18px; font-weight: 800; color: ${activeAgent.risk_score >= 60 ? 'var(--status-danger)' : (activeAgent.risk_score >= 30 ? 'var(--status-warning)' : 'var(--status-success)')};">${Math.round(activeAgent.risk_score || 0)} / 100 (${esc((activeAgent.risk_level || 'low').toUpperCase())})</div>
               </div>
             </div>
 
@@ -310,25 +341,9 @@
           <div class="card">
             <div class="card-header">
               <div class="card-title">Digital Twin Prediction vs Observed Reality</div>
-              <span class="badge badge-info">Confidence: 87.4%</span>
+              ${session ? `<span class="badge badge-info">${esc(session.selected_plan.selected_model)}</span>` : ''}
             </div>
-            <div class="grid-3" style="margin-bottom: 16px;">
-              <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 6px; border: 1px solid var(--border-subtle);">
-                <div style="font-size: 11px; color: var(--text-tertiary);">STRATEGY PLAN</div>
-                <div style="font-weight: 700; color: var(--accent-blue); font-size: 14px; margin-top: 4px;">Balanced Plan</div>
-              </div>
-              <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 6px; border: 1px solid var(--border-subtle);">
-                <div style="font-size: 11px; color: var(--text-tertiary);">PREDICTED COST</div>
-                <div style="font-weight: 700; color: var(--text-primary); font-size: 14px; margin-top: 4px;">$0.8400</div>
-              </div>
-              <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 6px; border: 1px solid var(--border-subtle);">
-                <div style="font-size: 11px; color: var(--text-tertiary);">OBSERVED SPEND</div>
-                <div style="font-weight: 700; color: var(--text-primary); font-size: 14px; margin-top: 4px;">${formatCost(activeAgent.actual_spend)}</div>
-              </div>
-            </div>
-            <div style="font-size: 12px; color: var(--text-secondary);">
-              <strong style="color: var(--text-primary);">Trajectory Variance:</strong> +9.5% deviation within allowable statistical confidence interval.
-            </div>
+            ${predictionCard}
           </div>
         </div>
 
@@ -338,16 +353,16 @@
               <div class="card-title">Recent Policy & Security Events</div>
             </div>
             <div class="timeline" style="max-height: 420px; overflow-y: auto;">
-              ${State.policyActions.map(pa => `
+              ${State.policyActions.length ? State.policyActions.map(pa => `
                 <div class="timeline-item">
                   <div class="timeline-node ${pa.action === 'allow' ? 'node-success' : (pa.action === 'block' ? 'node-danger' : 'node-warning')}"></div>
                   <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span class="badge ${pa.action === 'allow' ? 'badge-success' : (pa.action === 'block' ? 'badge-danger' : 'badge-warning')}">${pa.action.toUpperCase()}</span>
-                    <span style="font-size: 10px; color: var(--text-tertiary);">${pa.timestamp.split('T')[1].replace('Z','')}</span>
+                    <span class="badge ${actionBadgeClass(pa.action)}">${esc(String(pa.action).toUpperCase())}</span>
+                    <span style="font-size: 10px; color: var(--text-tertiary);">${esc(new Date(pa.timestamp).toLocaleString())}</span>
                   </div>
-                  <div style="font-size: 12px; font-weight: 600; margin-top: 4px;">${pa.reason}</div>
+                  <div style="font-size: 12px; font-weight: 600; margin-top: 4px;">${esc(pa.reason)}</div>
                 </div>
-              `).join('')}
+              `).join('') : '<div style="font-size: 12px; color: var(--text-tertiary);">No policy actions recorded yet.</div>'}
             </div>
           </div>
         </div>
@@ -363,8 +378,13 @@
         renderOverviewView(container);
       };
     }
+    const btnRefresh = document.getElementById('btnOverviewRefresh');
+    if (btnRefresh) btnRefresh.onclick = async () => {
+      await Promise.all([refreshOverview(), refreshActiveLedger()]);
+      renderOverviewView(container);
+    };
     const btnSim = document.getElementById('btnOverviewSimulate');
-    if (btnSim) btnSim.onclick = () => { window.location.hash = '#/digital-twin'; };
+    if (btnSim) btnSim.onclick = () => { navigate('digital-twin'); };
   }
 
   // VIEW 2: DIGITAL TWIN ENGINE
@@ -400,7 +420,7 @@
               </div>
               <div class="form-group">
                 <label class="form-label">Enterprise Budget Ceiling ($)</label>
-                <input type="number" step="0.50" class="input-text" id="simMaxCost" value="${State.policy.max_cost}">
+                <input type="number" step="0.50" class="input-text" id="simMaxCost" value="${State.policy ? State.policy.max_cost : ''}">
               </div>
             </div>
 
@@ -409,11 +429,12 @@
             </button>
           </div>
 
+          ${errorBanner(State.simulationError)}
           ${sim ? `
             <div class="card">
               <div class="card-header">
                 <div class="card-title">Generated Execution Strategies</div>
-                <span class="badge badge-info">3 Plans Evaluated</span>
+                <span class="badge badge-info">${sim.plans.length} Plans Evaluated</span>
               </div>
 
               <div class="grid-3" style="margin-bottom: 20px;">
@@ -427,7 +448,8 @@
                     <div class="mono" style="font-size: 11px; color: var(--accent-blue); margin-bottom: 12px;">${p.selected_model}</div>
 
                     <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; margin-bottom: 12px;">
-                      <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Est. Cost:</span><strong style="color: var(--text-primary);">${formatShortCost(p.estimated_cost)}</strong></div>
+                      <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Est. Cost:</span><strong style="color: var(--text-primary);">${formatCost(p.estimated_cost)}</strong></div>
+                      <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">With Retries:</span><strong>${formatCost(p.cost_range_upper)}</strong></div>
                       <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Quality Score:</span><strong>${p.estimated_quality_score} / 100</strong></div>
                       <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Risk Score:</span><strong>${p.estimated_risk_score} / 100</strong></div>
                       <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Tool Calls:</span><strong>${p.expected_tool_calls}</strong></div>
@@ -436,7 +458,7 @@
 
                     ${!p.is_policy_admissible ? `
                       <div style="font-size: 11px; color: var(--status-danger); background: var(--status-danger-bg); padding: 6px; border-radius: 4px;">
-                        ⚠️ ${p.rejection_reasons[0]}
+                        ⚠️ ${esc(p.rejection_reasons[0])}
                       </div>
                     ` : ''}
                   </div>
@@ -447,12 +469,12 @@
                 <div style="background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(79, 140, 255, 0.3); border-radius: 6px; padding: 16px; display: flex; align-items: center; justify-content: space-between;">
                   <div>
                     <div style="font-size: 11px; color: var(--accent-blue); font-weight: 700;">SELECTED OPTIMAL SAFE PLAN</div>
-                    <div style="font-size: 16px; font-weight: 800; margin-top: 2px;">${sim.recommended_plan.plan_name} (${formatShortCost(sim.recommended_plan.estimated_cost)})</div>
-                    <div style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;">${sim.selection_explanation}</div>
+                    <div style="font-size: 16px; font-weight: 800; margin-top: 2px;">${esc(sim.recommended_plan.plan_name)} (${formatCost(sim.recommended_plan.estimated_cost)})</div>
+                    <div style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;">${esc(sim.selection_explanation)}</div>
                   </div>
                   <button class="btn-ui btn-ui-primary" id="btnLaunchFromTwin">🚀 Launch Agent Session</button>
                 </div>
-              ` : ''}
+              ` : `<div style="font-size: 12px; color: var(--status-danger);">${esc(sim.selection_explanation)}</div>`}
             </div>
           ` : ''}
         </div>
@@ -462,7 +484,7 @@
             <div class="card-header"><div class="card-title">Digital Twin Engine</div></div>
             <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.6; display: flex; flex-direction: column; gap: 10px;">
               <div><strong style="color: var(--text-primary);">Simulates before spend:</strong> Evaluates candidate execution plans prior to live API execution.</div>
-              <div><strong style="color: var(--text-primary);">Statistical Bounds:</strong> Predicts confidence ranges ($0.72 — $1.05).</div>
+              <div><strong style="color: var(--text-primary);">Cost Envelope:</strong> ${sim && sim.recommended_plan ? `Recommended plan costs ${formatCost(sim.recommended_plan.cost_range_lower)} – ${formatCost(sim.recommended_plan.cost_range_upper)} depending on how many budgeted retries fire.` : 'Each plan reports a cost range from no retries to every budgeted retry firing.'}</div>
               <div><strong style="color: var(--text-primary);">Policy Enforcement:</strong> Rejects plans violating budget or quality floors.</div>
             </div>
           </div>
@@ -477,13 +499,20 @@
       btnSim.onclick = async () => {
         const desc = document.getElementById('simTaskDesc').value || "Perform competitive intelligence research for AI SaaS";
         const comp = document.getElementById('simComplexity').value;
-        const maxCost = parseFloat(document.getElementById('simMaxCost').value) || 2.00;
+        const maxCostRaw = parseFloat(document.getElementById('simMaxCost').value);
 
         State.loading = true;
         renderDigitalTwinView(container);
 
-        const res = await API.simulateTask({ description: desc, complexity_level: comp }, { ...State.policy, max_cost: maxCost });
-        State.simulationResult = res;
+        const policy = State.policy ? { ...State.policy } : null;
+        if (policy && !isNaN(maxCostRaw)) policy.max_cost = maxCostRaw;
+        try {
+          State.simulationResult = await API.simulateTask({ description: desc, complexity_level: comp }, policy);
+          State.simulationError = null;
+        } catch (e) {
+          State.simulationResult = null;
+          State.simulationError = 'Simulation failed: ' + e.message;
+        }
         State.loading = false;
         renderDigitalTwinView(container);
       };
@@ -491,14 +520,25 @@
 
     const btnLaunch = document.getElementById('btnLaunchFromTwin');
     if (btnLaunch) {
-      btnLaunch.onclick = () => {
-        window.location.hash = '#/firewall';
+      btnLaunch.onclick = async () => {
+        try {
+          State.activeSession = await API.startSession(sim.task, sim.recommended_plan.plan_name, sim.policy, State.selectedAgentId);
+          State.firewallDecisions = [];
+          State.firewallError = null;
+          await refreshActiveLedger();
+        } catch (e) {
+          State.simulationError = 'Could not start session: ' + e.message;
+          renderDigitalTwinView(container);
+          return;
+        }
+        navigate('firewall');
       };
     }
   }
 
   // VIEW 3: EXECUTIONS DIRECTORY
   function renderExecutionsView(container) {
+    if (State.backendError) { container.innerHTML = errorBanner(State.backendError); return; }
     const html = `
       <div class="section-header">
         <div>
@@ -524,19 +564,19 @@
               </tr>
             </thead>
             <tbody>
-              ${State.agents.map(a => `
-                <tr class="clickable" onclick="window.openAgentDrawer('${a.id}')">
-                  <td class="mono">${a.id}</td>
-                  <td style="font-weight: 700;">${a.name}</td>
-                  <td class="mono" style="color: var(--accent-blue);">${a.model}</td>
-                  <td><span class="badge ${a.status === 'active' ? 'badge-success' : 'badge-warning'}">${a.status.toUpperCase()}</span></td>
+              ${State.agents.length ? State.agents.map(a => `
+                <tr class="clickable" onclick="window.openAgentDrawer('${esc(a.id)}')">
+                  <td class="mono">${esc(a.id)}</td>
+                  <td style="font-weight: 700;">${esc(a.name)}</td>
+                  <td class="mono" style="color: var(--accent-blue);">${esc(a.model)}</td>
+                  <td><span class="badge ${(a.status || 'active') === 'active' ? 'badge-success' : 'badge-warning'}">${esc((a.status || 'active').toUpperCase())}</span></td>
                   <td class="mono" style="font-weight: 700;">${formatCost(a.actual_spend)}</td>
                   <td class="mono">${formatShortCost(a.budget)}</td>
-                  <td class="mono">$${a.burn_rate.toFixed(2)}/hr</td>
-                  <td><span class="badge ${a.risk_level === 'high' ? 'badge-danger' : 'badge-success'}">${a.risk_level.toUpperCase()} (${a.risk_score})</span></td>
+                  <td class="mono">$${(a.burn_rate || 0).toFixed(4)}/hr</td>
+                  <td><span class="badge ${riskBadgeClass(a.risk_level)}">${esc((a.risk_level || 'low').toUpperCase())} (${Math.round(a.risk_score || 0)})</span></td>
                   <td><button class="btn-ui btn-ui-secondary btn-ui-sm">Inspect Cockpit</button></td>
                 </tr>
-              `).join('')}
+              `).join('') : '<tr><td colspan="9" style="text-align: center; color: var(--text-tertiary);">No managed agents.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -561,7 +601,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
           <div>
             <div style="font-size: 11px; color: var(--text-tertiary);">AGENT COCKPIT INSPECTOR</div>
-            <div style="font-size: 18px; font-weight: 800; color: var(--text-primary);">${agent.name}</div>
+            <div style="font-size: 18px; font-weight: 800; color: var(--text-primary);">${esc(agent.name)}</div>
           </div>
           <button class="btn-ui btn-ui-secondary btn-ui-sm" onclick="window.closeDrawer()">✕ Close</button>
         </div>
@@ -573,32 +613,44 @@
           </div>
           <div style="background: rgba(0,0,0,0.3); padding: 12px; border-radius: 6px;">
             <div style="font-size: 11px; color: var(--text-tertiary);">BURN RATE</div>
-            <div style="font-size: 18px; font-weight: 800; color: var(--status-warning);">$${agent.burn_rate.toFixed(2)}/hr</div>
+            <div style="font-size: 18px; font-weight: 800; color: var(--status-warning);">$${(agent.burn_rate || 0).toFixed(4)}/hr</div>
           </div>
         </div>
 
-        <div style="font-size: 14px; font-weight: 700; margin-bottom: 10px;">Security & Attack Events</div>
+        <div style="font-size: 14px; font-weight: 700; margin-bottom: 10px;">Live Detections</div>
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;">
+          ${(agent.active_detections || []).length ? agent.active_detections.map(d => `
+            <div style="background: var(--status-danger-bg); border: 1px solid var(--status-danger-border); padding: 10px; border-radius: 6px;">
+              <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--status-danger);">
+                <span>⚠️ ${esc(d.attack_type)}</span><span>Score: ${esc(d.severity)}/100</span>
+              </div>
+              <div style="font-size: 11px; color: var(--text-primary); margin-top: 4px;">${esc(d.description)}</div>
+            </div>
+          `).join('') : '<div style="font-size: 12px; color: var(--text-tertiary);">No detector is currently firing for this agent.</div>'}
+        </div>
+
+        <div style="font-size: 14px; font-weight: 700; margin-bottom: 10px;">Recorded Attack Events</div>
         <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;">
           ${attacks.length > 0 ? attacks.map(atk => `
             <div style="background: var(--status-danger-bg); border: 1px solid var(--status-danger-border); padding: 10px; border-radius: 6px;">
               <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--status-danger);">
-                <span>⚠️ ${atk.attack_type}</span>
-                <span>Severity: ${atk.severity}/100</span>
+                <span>⚠️ ${esc(atk.attack_type)}</span>
+                <span>Severity: ${esc(atk.severity)}/100 · Confidence: ${esc(atk.confidence)}%</span>
               </div>
-              <div style="font-size: 11px; color: var(--text-primary); margin-top: 4px;">${atk.details.description}</div>
+              <div style="font-size: 11px; color: var(--text-primary); margin-top: 4px;">${esc((atk.details || {}).description)}</div>
             </div>
           `).join('') : '<div style="font-size: 12px; color: var(--text-tertiary);">No attack events detected for this agent.</div>'}
         </div>
 
         <div style="font-size: 14px; font-weight: 700; margin-bottom: 10px;">Recent Usage Log</div>
         <div class="timeline">
-          ${usage.map(u => `
+          ${usage.length ? usage.slice(0, 50).map(u => `
             <div class="timeline-item">
               <div class="timeline-node node-success"></div>
-              <div style="font-size: 12px; font-weight: 600;">${u.provider.toUpperCase()} ${u.operation}</div>
-              <div style="font-size: 11px; color: var(--text-secondary);">Cost: ${formatCost(u.actual_cost)} | Latency: ${u.latency_ms}ms</div>
+              <div style="font-size: 12px; font-weight: 600;">${esc(String(u.provider).toUpperCase())} ${esc(u.operation)} · ${esc(u.model)}</div>
+              <div style="font-size: 11px; color: var(--text-secondary);">Cost: ${formatCost(u.actual_cost)} | Tokens: ${formatNumber((u.input_tokens || 0) + (u.output_tokens || 0))} | Latency: ${u.latency_ms !== undefined && u.latency_ms !== null ? u.latency_ms + 'ms' : '—'}</div>
             </div>
-          `).join('')}
+          `).join('') : '<div style="font-size: 12px; color: var(--text-tertiary);">No usage recorded.</div>'}
         </div>
       `;
       overlay.classList.add('active');
@@ -607,83 +659,112 @@
 
   // VIEW 4: RUNTIME ECONOMIC FIREWALL
   function renderFirewallView(container) {
+    const session = State.activeSession;
+    const policy = session ? session.policy : State.policy;
+    const llmModels = State.pricing ? Object.keys(State.pricing.llm_pricing) : [];
+    const toolProviders = State.pricing ? Object.keys(State.pricing.tool_pricing) : [];
+    const describeTool = (p) => {
+      const rates = State.pricing.tool_pricing[p];
+      const [k, v] = Object.entries(rates)[0];
+      return `${p} ($${v} ${k.replace(/_/g, ' ')})`;
+    };
+    const describeModel = (m) => {
+      const r = State.pricing.llm_pricing[m];
+      return `${m} ($${r.input_per_1m} in / $${r.output_per_1m} out per 1M)`;
+    };
+
+    const ledger = State.activeLedger;
+
     const html = `
       <div class="section-header">
         <div>
           <div class="section-title">Runtime Economic Firewall</div>
-          <div class="section-subtitle">Deterministic pre-execution gateway enforcing policy actions (ALLOW, WARN, THROTTLE, RESTRICT, BLOCK, MODEL_DOWNGRADE)</div>
+          <div class="section-subtitle">Deterministic pre-execution gateway: every action is priced and checked against the selected plan before any provider is called</div>
         </div>
       </div>
 
+      ${errorBanner(State.firewallError)}
+
       <div class="grid-main-side">
         <div style="display: flex; flex-direction: column; gap: 24px;">
+          ${session ? `
           <div class="card">
-            <div class="card-header"><div class="card-title">Test Proposed Action Pre-Execution</div></div>
+            <div class="card-header">
+              <div class="card-title">Test Proposed Action Pre-Execution</div>
+              <span class="badge badge-info mono">${esc(session.execution_id)}</span>
+            </div>
 
             <div class="grid-2">
               <div class="form-group">
-                <label class="form-label">Target Agent</label>
-                <select class="select-ui" id="fwAgent">
-                  ${State.agents.map(a => `<option value="${a.id}">${a.name} (${a.model})</option>`).join('')}
+                <label class="form-label">Call Kind</label>
+                <select class="select-ui" id="fwActionType">
+                  <option value="new">New call</option>
+                  <option value="retry">Retry of a failed call</option>
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">Action Type</label>
-                <select class="select-ui" id="fwActionType">
-                  <option value="tool_call">Tool Call (SerpApi Search)</option>
-                  <option value="llm_call">LLM Call (Gemini Flash)</option>
-                  <option value="retry">Retry Operation</option>
+                <label class="form-label">Provider / Model</label>
+                <select class="select-ui" id="fwProvider">
+                  ${toolProviders.map(p => `<option value="tool:${esc(p)}">${esc(describeTool(p))}</option>`).join('')}
+                  ${llmModels.map(m => `<option value="llm:${esc(m)}">${esc(describeModel(m))}</option>`).join('')}
+                  <option value="tool:unrecognized_provider">Unknown Provider (fail-closed check)</option>
                 </select>
               </div>
             </div>
 
             <div class="grid-2">
               <div class="form-group">
-                <label class="form-label">Units / Token Count</label>
-                <input type="number" class="input-text" id="fwUnits" value="10">
+                <label class="form-label">Units (tool) / Input Tokens (LLM)</label>
+                <input type="number" min="0" class="input-text" id="fwUnits" value="1">
               </div>
               <div class="form-group">
-                <label class="form-label">Requested Provider</label>
-                <select class="select-ui" id="fwProvider">
-                  <option value="serpapi">SerpApi ($0.01 / search)</option>
-                  <option value="gemini">Gemini ($0.075 / 1M tokens)</option>
-                  <option value="unrecognized_hacked_provider">Unknown Provider (Fail Closed Check)</option>
-                </select>
+                <label class="form-label">Output Tokens (LLM only)</label>
+                <input type="number" min="0" class="input-text" id="fwOutput" value="0">
               </div>
             </div>
 
             <button class="btn-ui btn-ui-primary" id="btnTestFirewall" style="width: 100%;">
               🛡️ Test Firewall Pre-Execution Check
             </button>
-          </div>
+          </div>` : emptyState('No active execution session. Run a Digital Twin simulation and click "Launch Agent Session" to get a plan the firewall can enforce.')}
 
           <div class="card">
             <div class="card-header">
-              <div class="card-title">Policy Enforcement Log (public.policy_actions)</div>
+              <div class="card-title">Firewall Decisions (this session)</div>
             </div>
             <div style="display: flex; flex-direction: column; gap: 12px;">
-              ${State.policyActions.map(pa => `
-                <div style="background: rgba(0,0,0,0.3); border: 1px solid ${pa.action === 'allow' ? 'var(--status-success-border)' : (pa.action === 'block' ? 'var(--status-danger-border)' : 'var(--status-warning-border)')}; padding: 12px; border-radius: 6px;">
+              ${State.firewallDecisions.length ? State.firewallDecisions.map(d => `
+                <div style="background: rgba(0,0,0,0.3); border: 1px solid ${d.decision === 'ALLOW' ? 'var(--status-success-border)' : 'var(--status-danger-border)'}; padding: 12px; border-radius: 6px;">
                   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                    <span class="badge ${pa.action === 'allow' ? 'badge-success' : (pa.action === 'block' ? 'badge-danger' : 'badge-warning')}">${pa.action.toUpperCase()}</span>
-                    <span style="font-size: 11px; color: var(--text-tertiary);">${pa.timestamp}</span>
+                    <span class="badge ${actionBadgeClass(d.decision)}">${esc(d.decision)}</span>
+                    <span style="font-size: 11px; color: var(--text-tertiary);">${esc(new Date(d.timestamp).toLocaleTimeString())}</span>
                   </div>
-                  <div style="font-size: 12px; font-weight: 600; color: var(--text-primary);">${pa.reason}</div>
+                  <div style="font-size: 12px; color: var(--text-secondary);">Action cost ${formatCost(d.estimated_action_cost)} → projected ${formatCost(d.projected_cost)} of ${formatCost(d.allowed_budget)} budget</div>
+                  <div style="font-size: 12px; font-weight: 600; color: var(--text-primary); margin-top: 4px;">${d.reasons.length ? esc(d.reasons.join('; ')) : 'Within all plan limits.'}</div>
                 </div>
-              `).join('')}
+              `).join('') : '<div style="font-size: 12px; color: var(--text-tertiary);">No actions evaluated yet.</div>'}
             </div>
           </div>
         </div>
 
         <div>
           <div class="card">
-            <div class="card-header"><div class="card-title">Firewall Policy Rules</div></div>
+            <div class="card-header"><div class="card-title">${session ? 'Enforced Plan Limits' : 'Default Policy'}</div></div>
+            ${session ? `
             <div style="font-size: 12px; display: flex; flex-direction: column; gap: 10px;">
-              <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Max Budget:</span><strong style="color: var(--text-primary);">$${State.policy.max_cost.toFixed(2)}</strong></div>
-              <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Max Tokens:</span><strong>${formatNumber(State.policy.max_tokens)}</strong></div>
-              <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Max Tool Calls:</span><strong>${State.policy.max_tool_calls}</strong></div>
+              <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Plan:</span><strong>${esc(session.selected_plan.plan_name)}</strong></div>
+              <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Plan Budget:</span><strong>${formatCost(session.selected_plan.estimated_cost)}</strong></div>
+              <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Committed:</span><strong>${ledger ? formatCost(ledger.total_committed_cost) : '—'}</strong></div>
+              <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Max Tokens:</span><strong>${formatNumber(Math.min(session.selected_plan.expected_input_tokens + session.selected_plan.expected_output_tokens, policy.max_tokens))}</strong></div>
+              <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Max LLM Calls:</span><strong>${session.selected_plan.expected_llm_calls}</strong></div>
+              <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Max Tool Calls:</span><strong>${Math.min(session.selected_plan.expected_tool_calls, policy.max_tool_calls)}</strong></div>
               <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Fail Closed:</span><strong style="color: var(--status-success);">ACTIVE</strong></div>
-            </div>
+            </div>` : (policy ? `
+            <div style="font-size: 12px; display: flex; flex-direction: column; gap: 10px;">
+              <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Max Budget:</span><strong>$${policy.max_cost.toFixed(2)}</strong></div>
+              <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Max Tokens:</span><strong>${formatNumber(policy.max_tokens)}</strong></div>
+              <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-secondary);">Max Tool Calls:</span><strong>${policy.max_tool_calls}</strong></div>
+            </div>` : '<div style="font-size: 12px; color: var(--text-tertiary);">Policy unavailable.</div>')}
           </div>
         </div>
       </div>
@@ -694,22 +775,26 @@
     const btnTest = document.getElementById('btnTestFirewall');
     if (btnTest) {
       btnTest.onclick = async () => {
-        const agentId = document.getElementById('fwAgent').value;
         const actType = document.getElementById('fwActionType').value;
-        const units = parseInt(document.getElementById('fwUnits').value) || 1;
-        const provider = document.getElementById('fwProvider').value;
+        const [kind, name] = document.getElementById('fwProvider').value.split(':');
+        const units = Math.max(0, parseInt(document.getElementById('fwUnits').value, 10) || 0);
+        const output = Math.max(0, parseInt(document.getElementById('fwOutput').value, 10) || 0);
 
-        const res = await API.authorizeAction({ execution_id: "exec_" + agentId, action_type: actType, provider: provider, units: units });
-        
-        State.policyActions.unshift({
-          id: "pa_" + Math.random().toString(36).substring(2, 7),
-          agent_id: agentId,
-          timestamp: new Date().toISOString().split('T')[1].replace('Z',''),
-          action: res.decision.toLowerCase(),
-          reason: res.reasons.length > 0 ? res.reasons.join(', ') : "Action authorized cleanly within budget bounds",
-          risk_score: res.decision === 'ALLOW' ? 15 : 82
-        });
+        const action = { execution_id: session.execution_id, action_type: actType === 'retry' ? 'retry' : (kind === 'llm' ? 'llm_call' : 'tool_call') };
+        if (kind === 'llm') {
+          Object.assign(action, { provider: 'gemini', model: name, input_tokens: units, output_tokens: output, units: 1 });
+        } else {
+          Object.assign(action, { provider: name, operation: 'execute', units: units });
+        }
 
+        try {
+          const decision = await API.authorizeAction(action);
+          State.firewallDecisions.unshift(decision);
+          State.firewallError = null;
+        } catch (e) {
+          State.firewallError = 'Firewall request failed: ' + e.message;
+        }
+        await Promise.all([refreshActiveLedger(), refreshOverview()]);
         renderFirewallView(container);
       };
     }
@@ -717,7 +802,8 @@
 
   // VIEW 5: REAL-TIME ECONOMIC LEDGER
   function renderLedgerView(container) {
-    const totalSpend = State.usageEvents.reduce((sum, e) => sum + e.actual_cost, 0);
+    if (State.backendError) { container.innerHTML = errorBanner(State.backendError); return; }
+    const totalSpend = State.usageEvents.reduce((sum, e) => sum + (e.actual_cost || 0), 0);
 
     const html = `
       <div class="section-header">
@@ -736,16 +822,16 @@
         <div class="kpi-card">
           <div class="kpi-label">Total Usage Events</div>
           <div class="kpi-value" style="color: var(--status-success);">${State.usageEvents.length}</div>
-          <div class="kpi-subtext">UUID Deduplicated</div>
+          <div class="kpi-subtext">Most recent ${State.usageEvents.length} of ${State.summary ? State.summary.total_events : State.usageEvents.length}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Total Tokens Tracked</div>
-          <div class="kpi-value">${formatNumber(State.usageEvents.reduce((sum, e) => sum + e.input_tokens + e.output_tokens, 0))}</div>
+          <div class="kpi-value">${formatNumber(State.usageEvents.reduce((sum, e) => sum + (e.input_tokens || 0) + (e.output_tokens || 0), 0))}</div>
           <div class="kpi-subtext">Input & Output Tokens</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Tool Calls Tracked</div>
-          <div class="kpi-value">${State.usageEvents.reduce((sum, e) => sum + e.tool_calls, 0)}</div>
+          <div class="kpi-value">${State.usageEvents.reduce((sum, e) => sum + (e.tool_calls || 0), 0)}</div>
           <div class="kpi-subtext">External API Calls</div>
         </div>
       </div>
@@ -765,17 +851,17 @@
               </tr>
             </thead>
             <tbody>
-              ${State.usageEvents.map(e => `
+              ${State.usageEvents.length ? State.usageEvents.map(e => `
                 <tr>
-                  <td class="mono">${e.id}</td>
-                  <td style="font-weight: 600;">${e.agent_name || 'Agent'}</td>
-                  <td><strong style="color: var(--accent-blue);">${e.provider.toUpperCase()}</strong> (${e.operation})</td>
-                  <td class="mono">${e.input_tokens + e.output_tokens > 0 ? formatNumber(e.input_tokens + e.output_tokens) + ' tokens' : e.tool_calls + ' tool calls'}</td>
-                  <td class="mono">${e.latency_ms || 350}ms</td>
+                  <td class="mono">${esc(e.id)}</td>
+                  <td style="font-weight: 600;">${esc(e.agent_name || e.agent_id)}</td>
+                  <td><strong style="color: var(--accent-blue);">${esc(String(e.provider).toUpperCase())}</strong> (${esc(e.operation)}) <span class="mono" style="font-size: 11px;">${esc(e.model)}</span></td>
+                  <td class="mono">${(e.input_tokens || 0) + (e.output_tokens || 0) > 0 ? formatNumber((e.input_tokens || 0) + (e.output_tokens || 0)) + ' tokens' : (e.tool_calls || 0) + ' tool calls'}</td>
+                  <td class="mono">${e.latency_ms !== undefined && e.latency_ms !== null ? e.latency_ms + 'ms' : '—'}</td>
                   <td class="mono" style="font-weight: 700;">${formatCost(e.actual_cost)}</td>
-                  <td style="font-size: 11px; color: var(--text-tertiary);">${e.timestamp}</td>
+                  <td style="font-size: 11px; color: var(--text-tertiary);">${esc(new Date(e.timestamp).toLocaleString())}</td>
                 </tr>
-              `).join('')}
+              `).join('') : '<tr><td colspan="7" style="text-align: center; color: var(--text-tertiary);">No usage events recorded.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -787,11 +873,12 @@
 
   // VIEW 6: ENTERPRISE POLICIES
   function renderPoliciesView(container) {
+    const p = State.policy;
     const html = `
       <div class="section-header">
         <div>
           <div class="section-title">Enterprise Economic Policies</div>
-          <div class="section-subtitle">Configure hard enforcement rules and policy action triggers</div>
+          <div class="section-subtitle">Hard enforcement rules and the risk-to-action mapping used by the policy engine</div>
         </div>
       </div>
 
@@ -799,40 +886,39 @@
         <div class="card">
           <div class="card-header">
             <div class="card-title">Active Security Constraints</div>
-            <span class="badge badge-success">ACTIVE</span>
+            <span class="badge ${p ? 'badge-success' : 'badge-warning'}">${p ? esc(p.policy_id) : 'UNAVAILABLE'}</span>
           </div>
-
+          ${p ? `
           <div style="display: flex; flex-direction: column; gap: 14px; font-size: 13px;">
             <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 8px;">
               <span style="color: var(--text-secondary);">Max Budget Cap ($):</span>
-              <strong style="color: var(--text-primary);">$${State.policy.max_cost.toFixed(2)}</strong>
+              <strong style="color: var(--text-primary);">$${p.max_cost.toFixed(2)}</strong>
             </div>
             <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 8px;">
               <span style="color: var(--text-secondary);">Max Token Limit:</span>
-              <strong>${formatNumber(State.policy.max_tokens)} tokens</strong>
+              <strong>${formatNumber(p.max_tokens)} tokens</strong>
             </div>
             <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 8px;">
-              <span style="color: var(--text-secondary);">Max Tool Calls:</span>
-              <strong>${State.policy.max_tool_calls} calls</strong>
+              <span style="color: var(--text-secondary);">Max Steps / Tool Calls / Retries:</span>
+              <strong>${p.max_steps} / ${p.max_tool_calls} / ${p.max_retries}</strong>
             </div>
             <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 8px;">
-              <span style="color: var(--text-secondary);">Max Retries:</span>
-              <strong>${State.policy.max_retries} retries</strong>
+              <span style="color: var(--text-secondary);">Allowed Models:</span>
+              <strong class="mono" style="font-size: 11px;">${esc(p.allowed_models.join(', '))}</strong>
             </div>
             <div style="display: flex; justify-content: space-between;">
-              <span style="color: var(--text-secondary);">Minimum Quality Floor:</span>
-              <strong>${State.policy.min_quality} / 100</strong>
+              <span style="color: var(--text-secondary);">Quality Floor / Risk Ceiling:</span>
+              <strong>${p.min_quality} / ${p.max_risk}</strong>
             </div>
-          </div>
+          </div>` : '<div style="font-size: 12px; color: var(--text-tertiary);">Could not load the default policy from the backend.</div>'}
         </div>
 
         <div class="card">
           <div class="card-header"><div class="card-title">Policy Action Triggers</div></div>
           <div style="display: flex; flex-direction: column; gap: 10px;">
-            <div style="display: flex; justify-content: space-between; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 6px;"><span>Budget Utilization > 75%</span><span class="badge badge-warning">WARN</span></div>
-            <div style="display: flex; justify-content: space-between; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 6px;"><span>Tool Call Rate > 5/min</span><span class="badge badge-warning">THROTTLE</span></div>
-            <div style="display: flex; justify-content: space-between; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 6px;"><span>Burn Rate > $5/hr</span><span class="badge badge-danger">MODEL_DOWNGRADE</span></div>
-            <div style="display: flex; justify-content: space-between; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 6px;"><span>Projected Cost > Budget</span><span class="badge badge-danger">BLOCK</span></div>
+            ${State.policyRules.length ? State.policyRules.map(r => `
+              <div style="display: flex; justify-content: space-between; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 6px;"><span>${esc(r.condition)}</span><span class="badge ${actionBadgeClass(r.action)}">${esc(r.action)}</span></div>
+            `).join('') : '<div style="font-size: 12px; color: var(--text-tertiary);">Policy rules are served by the full backend (/dashboard/overview).</div>'}
           </div>
         </div>
       </div>
@@ -856,5 +942,5 @@
 
   window.addEventListener('popstate', handleRoute);
   window.addEventListener('hashchange', handleRoute);
-  window.addEventListener('DOMContentLoaded', handleRoute);
+  window.addEventListener('DOMContentLoaded', () => { handleRoute(); bootstrap(); });
 })();

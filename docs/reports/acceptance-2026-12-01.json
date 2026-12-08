@@ -1,0 +1,377 @@
+{
+  "started": "2026-12-01T10:21:38.919324+00:00",
+  "mode": "docker compose, clean volumes, DOW_ENV=production",
+  "provider": "MOCK_PROVIDER (mock-mode projects)",
+  "passed": 30,
+  "total": 30,
+  "steps": [
+    {
+      "step": 1,
+      "title": "Start the application from a clean deployment",
+      "pass": true,
+      "seconds": 7.85,
+      "observed": {
+        "clean_volumes": true,
+        "ready_after_s": 2.1,
+        "checks": {
+          "database": "ok",
+          "schema": "ok",
+          "reconciler": "ok",
+          "provider": "not configured (mock-mode projects only)"
+        },
+        "version": "1.0.0-rc1"
+      }
+    },
+    {
+      "step": 2,
+      "title": "Create or initialize an administrator securely",
+      "pass": true,
+      "seconds": 0.05,
+      "observed": {
+        "bootstrap_admin": "created at startup from generated secret",
+        "wrong_password_status": 401
+      }
+    },
+    {
+      "step": 3,
+      "title": "Sign in",
+      "pass": true,
+      "seconds": 0.05,
+      "observed": {
+        "signed_in_as": "acceptance-admin",
+        "role": "admin",
+        "unauthenticated_admin_status": 401
+      }
+    },
+    {
+      "step": 4,
+      "title": "Create a project",
+      "pass": true,
+      "seconds": 0.03,
+      "observed": {
+        "project_id": "prj_329f5b6de8bb400f919de983",
+        "provider_mode": "mock"
+      }
+    },
+    {
+      "step": 5,
+      "title": "Create an API key",
+      "pass": true,
+      "seconds": 0.0,
+      "observed": {
+        "key_id": "key_fb1ce36356cf4676876c9433",
+        "key_shown_once": true
+      }
+    },
+    {
+      "step": 6,
+      "title": "Configure project and key budgets",
+      "pass": true,
+      "seconds": 0.06,
+      "observed": {
+        "project_total_usd": 1.0,
+        "project_day_usd": 0.5,
+        "key_day_usd": 0.25
+      }
+    },
+    {
+      "step": 7,
+      "title": "Execute a legitimate LLM request through the gateway",
+      "pass": true,
+      "seconds": 0.09,
+      "observed": {
+        "request_id": "req_1c7b3ecf0f5c49088f497a29",
+        "action": "ALLOW",
+        "reserved_usd": 1.8e-05,
+        "actual_usd": 9e-06
+      }
+    },
+    {
+      "step": 8,
+      "title": "Verify authentication",
+      "pass": true,
+      "seconds": 0.02,
+      "observed": {
+        "no_key": 401,
+        "wrong_key": 401,
+        "legit_trace_authenticated": true
+      }
+    },
+    {
+      "step": 9,
+      "title": "Verify reservation",
+      "pass": true,
+      "seconds": 0.02,
+      "observed": {
+        "reserved_micros": 18,
+        "max_output_tokens": 40,
+        "reserved_before_forwarding": true
+      }
+    },
+    {
+      "step": 10,
+      "title": "Verify provider forwarding",
+      "pass": true,
+      "seconds": 0.01,
+      "observed": {
+        "forwarded_model": "gemini-2.5-flash-lite",
+        "response_id": "chatcmpl-mock1796120507053",
+        "provenance": "MOCK_PROVIDER"
+      }
+    },
+    {
+      "step": 11,
+      "title": "Verify usage extraction",
+      "pass": true,
+      "seconds": 0.03,
+      "observed": {
+        "usage_source": "provider",
+        "input_tokens": 9,
+        "output_tokens": 20
+      }
+    },
+    {
+      "step": 12,
+      "title": "Verify settlement",
+      "pass": true,
+      "seconds": 0.02,
+      "observed": {
+        "settlement": "completed",
+        "charged_micros": 9,
+        "recomputed_micros": 9,
+        "released_micros": 9
+      }
+    },
+    {
+      "step": 13,
+      "title": "Inspect the economic ledger",
+      "pass": true,
+      "seconds": 0.03,
+      "observed": {
+        "project_spent_usd": 9e-06,
+        "reconciliation_consistent": true,
+        "requests_in_log": 1
+      }
+    },
+    {
+      "step": 14,
+      "title": "Run a controlled runaway agent",
+      "pass": true,
+      "seconds": 0.5,
+      "observed": {
+        "allowed": 6,
+        "refused": 4
+      }
+    },
+    {
+      "step": 15,
+      "title": "Observe economic intervention",
+      "pass": true,
+      "seconds": 0.0,
+      "observed": {
+        "code": "request_limit_exceeded",
+        "status": 429,
+        "action": "BLOCK",
+        "scope": {
+          "type": "run",
+          "key": "runaway-1",
+          "period": "total"
+        },
+        "policy": {
+          "request_limit": 6
+        }
+      }
+    },
+    {
+      "step": 16,
+      "title": "Verify blocked requests did not reach the provider",
+      "pass": true,
+      "seconds": 0.05,
+      "observed": {
+        "blocked": 4,
+        "blocked_reaching_provider": 0,
+        "blocked_charged_usd": 0
+      }
+    },
+    {
+      "step": 17,
+      "title": "Run a parent-child agent execution",
+      "pass": true,
+      "seconds": 0.19,
+      "observed": {
+        "children": {
+          "child-1": "run_child_limit_exceeded",
+          "child-0": "ok",
+          "child-2": "ok"
+        }
+      }
+    },
+    {
+      "step": 18,
+      "title": "Verify parent and child accounting",
+      "pass": true,
+      "seconds": 0.02,
+      "observed": {
+        "parent_own_usd": 5e-06,
+        "children_usd": [
+          1.1e-05,
+          1.1e-05
+        ],
+        "subtree_usd": 2.7e-05,
+        "budget_matches_request_log": true
+      }
+    },
+    {
+      "step": 19,
+      "title": "Trigger a human approval",
+      "pass": true,
+      "seconds": 0.1,
+      "observed": {
+        "approval_id": "apr_1d066fead9ad4519af83a3ff",
+        "status": 402,
+        "action": "HOLD"
+      }
+    },
+    {
+      "step": 20,
+      "title": "Approve it using an authenticated operator",
+      "pass": true,
+      "seconds": 1.75,
+      "observed": {
+        "decided_by": "acceptance-operator",
+        "status": "approved"
+      }
+    },
+    {
+      "step": 21,
+      "title": "Verify SDK retry",
+      "pass": true,
+      "seconds": 0.02,
+      "observed": {
+        "retry_status": 200,
+        "retry_action": "ALLOW",
+        "approval_decided_by": "acceptance-operator"
+      }
+    },
+    {
+      "step": 22,
+      "title": "Run Digital Twin planning",
+      "pass": true,
+      "seconds": 0.44,
+      "observed": {
+        "plan": "Balanced Plan",
+        "basis": "twin_recommended",
+        "run_limit_usd": 0.051,
+        "predicted_usd": 0.0272,
+        "actual_usd": null
+      }
+    },
+    {
+      "step": 23,
+      "title": "Verify no-admissible-plan fail-closed behaviour",
+      "pass": true,
+      "seconds": 0.1,
+      "observed": {
+        "registration": "no_admissible_plan",
+        "request_in_held_run": "run_plan_held",
+        "in_operator_queue": true,
+        "resolved": "rejected by acceptance-operator"
+      }
+    },
+    {
+      "step": 24,
+      "title": "Trigger a controlled provider failure",
+      "pass": true,
+      "seconds": 0.09,
+      "observed": {
+        "failures": [
+          [
+            "ProviderError",
+            "mock"
+          ],
+          [
+            "StreamInterrupted",
+            "upstream_stream_incomplete"
+          ]
+        ]
+      }
+    },
+    {
+      "step": 25,
+      "title": "Verify accounting recovery",
+      "pass": true,
+      "seconds": 0.03,
+      "observed": {
+        "provider_error_charged_usd": 0,
+        "truncated_stream_charged": "full reservation (uncertain)",
+        "held_reservations": 0,
+        "reconciliation_consistent": true
+      }
+    },
+    {
+      "step": 26,
+      "title": "Export an evidence package",
+      "pass": true,
+      "seconds": 0.05,
+      "observed": {
+        "bytes": 9480,
+        "manifest_sha256": "5fb409e7c1fe06dc93f53a4d9622834f1d005be6d24d911416f4cae40c8f51b2"
+      }
+    },
+    {
+      "step": 27,
+      "title": "Verify its hashes",
+      "pass": true,
+      "seconds": 0.18,
+      "observed": {
+        "verified_files": 8,
+        "manifest_sha256_matches_header": true,
+        "tampered_copy_detected": [
+          "audit.jsonl: hash mismatch",
+          "budgets.jsonl: hash mismatch"
+        ]
+      }
+    },
+    {
+      "step": 28,
+      "title": "Inspect the audit trail",
+      "pass": true,
+      "seconds": 0.03,
+      "observed": {
+        "events": 13,
+        "actions_checked": [
+          "approval.approved",
+          "budget.updated",
+          "evidence.exported",
+          "key.created",
+          "project.created",
+          "run.held_no_admissible_plan",
+          "run.rejected"
+        ],
+        "approval_actor": "acceptance-operator"
+      }
+    },
+    {
+      "step": 29,
+      "title": "Restart the application",
+      "pass": true,
+      "seconds": 4.13,
+      "observed": {
+        "restarted": "db and gateway",
+        "ready_after_s": 2.1
+      }
+    },
+    {
+      "step": 30,
+      "title": "Verify that persistent data remains intact",
+      "pass": true,
+      "seconds": 0.17,
+      "observed": {
+        "ledger_identical": true,
+        "session_still_valid": "acceptance-admin",
+        "evidence_record_files_identical": 7,
+        "api_key_still_works": true
+      }
+    }
+  ]
+}

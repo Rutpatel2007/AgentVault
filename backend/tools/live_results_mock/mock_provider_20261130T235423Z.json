@@ -1,0 +1,937 @@
+{
+  "generated": "2026-11-30T23:54:23.689091+00:00",
+  "provenance": "MOCK_PROVIDER",
+  "execution_mode": "mock",
+  "model": "gemini-2.5-flash",
+  "ceiling_usd": 0.05,
+  "provider_requests_sent": 6,
+  "spent_usd": 0.001681,
+  "pricing_version": "03a8fe45355de61a",
+  "price_source_date": "2026-11-30",
+  "results": [
+    {
+      "check": "usage reported, cost <= reservation, response id + served model recorded",
+      "status": 200,
+      "usage": {
+        "prompt_tokens": 6,
+        "completion_tokens": 50,
+        "total_tokens": 56
+      },
+      "requested_model": "gemini-2.5-flash",
+      "provider_model": "gemini-2.5-flash",
+      "provider_response_id_recorded": true,
+      "reserved_usd": 0.00013,
+      "actual_usd": 0.000127,
+      "pass": true
+    },
+    {
+      "check": "streaming returns usage and settles from it",
+      "status": 200,
+      "request_status": "completed",
+      "usage_source": "provider",
+      "provider_usage": {
+        "prompt_tokens": 4,
+        "completion_tokens": 50,
+        "total_tokens": 54,
+        "hidden_tokens": 0
+      },
+      "requested_model": "gemini-2.5-flash",
+      "provider_model": "gemini-2.5-flash",
+      "provider_response_id_recorded": true,
+      "pass": true
+    },
+    {
+      "check": "max_tokens=64 bounds hidden reasoning (no reasoning_effort)",
+      "status": 200,
+      "usage": {
+        "prompt_tokens": 48,
+        "completion_tokens": 50,
+        "total_tokens": 98
+      },
+      "hidden_reasoning_tokens": 0,
+      "bound_tested": 64,
+      "reserved_usd": 0.000182,
+      "overage_usd": 0.0,
+      "pass": true
+    },
+    {
+      "check": "reasoning_effort=low bounds reasoning to the documented 1,024 tokens",
+      "status": 200,
+      "usage": {
+        "prompt_tokens": 48,
+        "completion_tokens": 50,
+        "total_tokens": 98
+      },
+      "hidden_reasoning_tokens": 0,
+      "bound_tested": 1024,
+      "reserved_usd": 0.002742,
+      "overage_usd": 0.0,
+      "pass": true
+    },
+    {
+      "check": "reasoning_effort=none disables reasoning",
+      "status": 200,
+      "usage": {
+        "prompt_tokens": 48,
+        "completion_tokens": 50,
+        "total_tokens": 98
+      },
+      "hidden_reasoning_tokens": 0,
+      "bound_tested": 0,
+      "reserved_usd": 0.000182,
+      "overage_usd": 0.0,
+      "pass": true
+    },
+    {
+      "check": "client disconnect mid-stream keeps the reservation (bill unobservable)",
+      "request_status": "client_closed",
+      "usage_source": "reserved",
+      "reserved_usd": 0.001007,
+      "charged_usd": 0.001007,
+      "uncertainty": {
+        "reason": "client_disconnected_before_usage",
+        "basis": "reservation",
+        "detail": "Client disconnected before the provider reported usage",
+        "delivered_output_tokens_est": 0
+      },
+      "pass": true
+    },
+    {
+      "check": "provider search tool refused locally ($0)",
+      "status": 400,
+      "pass": true
+    }
+  ],
+  "ledger_records": [
+    {
+      "id": "req_76c803fe984e431bb23f28a3",
+      "status": "completed",
+      "decision": "ALLOW",
+      "model": "gemini-2.5-flash",
+      "provider_model": "gemini-2.5-flash",
+      "provider_response_id": "chatcmpl-mock1796082863558",
+      "execution_mode": "mock",
+      "stream": false,
+      "est_input_tokens": 15,
+      "max_output_tokens": 50,
+      "reserved_micros": 130,
+      "input_tokens": 6,
+      "output_tokens": 50,
+      "actual_micros": 127,
+      "overage_micros": null,
+      "usage_source": "provider",
+      "uncertainty": null,
+      "provider_usage": {
+        "prompt_tokens": 6,
+        "completion_tokens": 50,
+        "total_tokens": 56,
+        "hidden_tokens": 0
+      },
+      "upstream_status": 200,
+      "intervention": null,
+      "created_at": "2026-11-30 23:54:23.508320",
+      "completed_at": "2026-11-30 23:54:23.563871",
+      "pricing_version": "03a8fe45355de61a"
+    },
+    {
+      "id": "req_3e9cdce317734008bc0946a4",
+      "status": "completed",
+      "decision": "ALLOW",
+      "model": "gemini-2.5-flash",
+      "provider_model": "gemini-2.5-flash",
+      "provider_response_id": "chatcmpl-mock1796082863581",
+      "execution_mode": "mock",
+      "stream": true,
+      "est_input_tokens": 12,
+      "max_output_tokens": 60,
+      "reserved_micros": 154,
+      "input_tokens": 4,
+      "output_tokens": 50,
+      "actual_micros": 127,
+      "overage_micros": null,
+      "usage_source": "provider",
+      "uncertainty": null,
+      "provider_usage": {
+        "prompt_tokens": 4,
+        "completion_tokens": 50,
+        "total_tokens": 54,
+        "hidden_tokens": 0
+      },
+      "upstream_status": 200,
+      "intervention": null,
+      "created_at": "2026-11-30 23:54:23.578703",
+      "completed_at": "2026-11-30 23:54:23.586285",
+      "pricing_version": "03a8fe45355de61a"
+    },
+    {
+      "id": "req_c99a74190640466db6259d84",
+      "status": "completed",
+      "decision": "ALLOW",
+      "model": "gemini-2.5-flash",
+      "provider_model": "gemini-2.5-flash",
+      "provider_response_id": "chatcmpl-mock1796082863612",
+      "execution_mode": "mock",
+      "stream": false,
+      "est_input_tokens": 71,
+      "max_output_tokens": 64,
+      "reserved_micros": 182,
+      "input_tokens": 48,
+      "output_tokens": 50,
+      "actual_micros": 140,
+      "overage_micros": null,
+      "usage_source": "provider",
+      "uncertainty": null,
+      "provider_usage": {
+        "prompt_tokens": 48,
+        "completion_tokens": 50,
+        "total_tokens": 98,
+        "hidden_tokens": 0
+      },
+      "upstream_status": 200,
+      "intervention": null,
+      "created_at": "2026-11-30 23:54:23.606511",
+      "completed_at": "2026-11-30 23:54:23.615118",
+      "pricing_version": "03a8fe45355de61a"
+    },
+    {
+      "id": "req_78b9331998c24cad895af959",
+      "status": "completed",
+      "decision": "ALLOW",
+      "model": "gemini-2.5-flash",
+      "provider_model": "gemini-2.5-flash",
+      "provider_response_id": "chatcmpl-mock1796082863629",
+      "execution_mode": "mock",
+      "stream": false,
+      "est_input_tokens": 71,
+      "max_output_tokens": 64,
+      "reserved_micros": 2742,
+      "input_tokens": 48,
+      "output_tokens": 50,
+      "actual_micros": 140,
+      "overage_micros": null,
+      "usage_source": "provider",
+      "uncertainty": null,
+      "provider_usage": {
+        "prompt_tokens": 48,
+        "completion_tokens": 50,
+        "total_tokens": 98,
+        "hidden_tokens": 0
+      },
+      "upstream_status": 200,
+      "intervention": null,
+      "created_at": "2026-11-30 23:54:23.626787",
+      "completed_at": "2026-11-30 23:54:23.632332",
+      "pricing_version": "03a8fe45355de61a"
+    },
+    {
+      "id": "req_7a165fb042454a84a59b1cd3",
+      "status": "completed",
+      "decision": "ALLOW",
+      "model": "gemini-2.5-flash",
+      "provider_model": "gemini-2.5-flash",
+      "provider_response_id": "chatcmpl-mock1796082863646",
+      "execution_mode": "mock",
+      "stream": false,
+      "est_input_tokens": 71,
+      "max_output_tokens": 64,
+      "reserved_micros": 182,
+      "input_tokens": 48,
+      "output_tokens": 50,
+      "actual_micros": 140,
+      "overage_micros": null,
+      "usage_source": "provider",
+      "uncertainty": null,
+      "provider_usage": {
+        "prompt_tokens": 48,
+        "completion_tokens": 50,
+        "total_tokens": 98,
+        "hidden_tokens": 0
+      },
+      "upstream_status": 200,
+      "intervention": null,
+      "created_at": "2026-11-30 23:54:23.643885",
+      "completed_at": "2026-11-30 23:54:23.649450",
+      "pricing_version": "03a8fe45355de61a"
+    },
+    {
+      "id": "req_131f3d4b0b484d308d717303",
+      "status": "client_closed",
+      "decision": "ALLOW",
+      "model": "gemini-2.5-flash",
+      "provider_model": "gemini-2.5-flash",
+      "provider_response_id": "chatcmpl-mock1796082863662",
+      "execution_mode": "mock",
+      "stream": true,
+      "est_input_tokens": 21,
+      "max_output_tokens": 400,
+      "reserved_micros": 1007,
+      "input_tokens": 21,
+      "output_tokens": 0,
+      "actual_micros": 1007,
+      "overage_micros": null,
+      "usage_source": "reserved",
+      "uncertainty": {
+        "reason": "client_disconnected_before_usage",
+        "basis": "reservation",
+        "detail": "Client disconnected before the provider reported usage",
+        "delivered_output_tokens_est": 0
+      },
+      "provider_usage": null,
+      "upstream_status": 200,
+      "intervention": null,
+      "created_at": "2026-11-30 23:54:23.659808",
+      "completed_at": "2026-11-30 23:54:23.666149",
+      "pricing_version": "03a8fe45355de61a"
+    }
+  ],
+  "traces": {
+    "req_76c803fe984e431bb23f28a3": [
+      {
+        "seq": 1,
+        "stage": "RECEIVED",
+        "at": "2026-11-30 23:54:23.494887",
+        "data": {
+          "path": "/v1/chat/completions",
+          "bytes": 134,
+          "stream": false
+        }
+      },
+      {
+        "seq": 2,
+        "stage": "AUTHENTICATED",
+        "at": "2026-11-30 23:54:23.498814",
+        "data": {
+          "project_id": "prj_0cf05abcd9584d1bab49d48c",
+          "api_key_id": "key_29f28d5f868a414e9bde3e7d"
+        }
+      },
+      {
+        "seq": 3,
+        "stage": "POLICY_EVALUATED",
+        "at": "2026-11-30 23:54:23.508299",
+        "data": {
+          "action": "ALLOW",
+          "allowed": true,
+          "requested_model": "gemini-2.5-flash",
+          "model": "gemini-2.5-flash",
+          "max_output_tokens": 50,
+          "reasoning_effort": "none",
+          "est_input_tokens": 15
+        }
+      },
+      {
+        "seq": 4,
+        "stage": "RESERVATION_CREATED",
+        "at": "2026-11-30 23:54:23.508306",
+        "data": {
+          "reservation_id": "rsv_1ad631af30c4495d9e411e66",
+          "reserved_micros": 130,
+          "budget_ids": [
+            "bdg_8ed276cea3e545c4a614f678",
+            "bdg_0958f847c3b9479dbbfef1bd"
+          ]
+        }
+      },
+      {
+        "seq": 5,
+        "stage": "PROVIDER_FORWARDED",
+        "at": "2026-11-30 23:54:23.513159",
+        "data": {
+          "mode": "mock",
+          "model": "gemini-2.5-flash",
+          "max_tokens": 50,
+          "reasoning_effort": "none",
+          "stream": false
+        }
+      },
+      {
+        "seq": 6,
+        "stage": "PROVIDER_RESPONSE",
+        "at": "2026-11-30 23:54:23.559463",
+        "data": {
+          "http_status": 200,
+          "latency_ms": 46,
+          "response_id": "chatcmpl-mock1796082863558",
+          "provider_model": "gemini-2.5-flash"
+        }
+      },
+      {
+        "seq": 7,
+        "stage": "USAGE_EXTRACTED",
+        "at": "2026-11-30 23:54:23.559611",
+        "data": {
+          "source": "provider",
+          "provider_usage": {
+            "prompt_tokens": 6,
+            "completion_tokens": 50,
+            "total_tokens": 56,
+            "hidden_tokens": 0
+          },
+          "input_tokens": 6,
+          "output_tokens": 50
+        }
+      },
+      {
+        "seq": 8,
+        "stage": "SETTLEMENT",
+        "at": "2026-11-30 23:54:23.563862",
+        "data": {
+          "status": "completed",
+          "ledger_status": "settled",
+          "reserved_micros": 130,
+          "actual_micros": 127,
+          "basis": "provider"
+        }
+      }
+    ],
+    "req_3e9cdce317734008bc0946a4": [
+      {
+        "seq": 1,
+        "stage": "RECEIVED",
+        "at": "2026-11-30 23:54:23.572003",
+        "data": {
+          "path": "/v1/chat/completions",
+          "bytes": 140,
+          "stream": true
+        }
+      },
+      {
+        "seq": 2,
+        "stage": "AUTHENTICATED",
+        "at": "2026-11-30 23:54:23.574540",
+        "data": {
+          "project_id": "prj_0cf05abcd9584d1bab49d48c",
+          "api_key_id": "key_29f28d5f868a414e9bde3e7d"
+        }
+      },
+      {
+        "seq": 3,
+        "stage": "POLICY_EVALUATED",
+        "at": "2026-11-30 23:54:23.578682",
+        "data": {
+          "action": "ALLOW",
+          "allowed": true,
+          "requested_model": "gemini-2.5-flash",
+          "model": "gemini-2.5-flash",
+          "max_output_tokens": 60,
+          "reasoning_effort": "none",
+          "est_input_tokens": 12
+        }
+      },
+      {
+        "seq": 4,
+        "stage": "RESERVATION_CREATED",
+        "at": "2026-11-30 23:54:23.578689",
+        "data": {
+          "reservation_id": "rsv_d7d6abaa362040d2a39c71d8",
+          "reserved_micros": 154,
+          "budget_ids": [
+            "bdg_8ed276cea3e545c4a614f678",
+            "bdg_0958f847c3b9479dbbfef1bd"
+          ]
+        }
+      },
+      {
+        "seq": 5,
+        "stage": "PROVIDER_FORWARDED",
+        "at": "2026-11-30 23:54:23.581511",
+        "data": {
+          "mode": "mock",
+          "model": "gemini-2.5-flash",
+          "max_tokens": 60,
+          "reasoning_effort": "none",
+          "stream": true,
+          "include_usage": true
+        }
+      },
+      {
+        "seq": 6,
+        "stage": "PROVIDER_RESPONSE",
+        "at": "2026-11-30 23:54:23.582530",
+        "data": {
+          "http_status": 200,
+          "stream": true,
+          "latency_ms": 1
+        }
+      },
+      {
+        "seq": 7,
+        "stage": "USAGE_EXTRACTED",
+        "at": "2026-11-30 23:54:23.583037",
+        "data": {
+          "source": "provider",
+          "provider_usage": {
+            "prompt_tokens": 4,
+            "completion_tokens": 50,
+            "total_tokens": 54,
+            "hidden_tokens": 0
+          },
+          "input_tokens": 4,
+          "output_tokens": 50
+        }
+      },
+      {
+        "seq": 8,
+        "stage": "SETTLEMENT",
+        "at": "2026-11-30 23:54:23.586277",
+        "data": {
+          "status": "completed",
+          "ledger_status": "settled",
+          "reserved_micros": 154,
+          "actual_micros": 127,
+          "basis": "provider"
+        }
+      }
+    ],
+    "req_c99a74190640466db6259d84": [
+      {
+        "seq": 1,
+        "stage": "RECEIVED",
+        "at": "2026-11-30 23:54:23.592926",
+        "data": {
+          "path": "/v1/chat/completions",
+          "bytes": 277,
+          "stream": false
+        }
+      },
+      {
+        "seq": 2,
+        "stage": "AUTHENTICATED",
+        "at": "2026-11-30 23:54:23.595914",
+        "data": {
+          "project_id": "prj_0cf05abcd9584d1bab49d48c",
+          "api_key_id": "key_29f28d5f868a414e9bde3e7d"
+        }
+      },
+      {
+        "seq": 3,
+        "stage": "POLICY_EVALUATED",
+        "at": "2026-11-30 23:54:23.606492",
+        "data": {
+          "action": "ALLOW",
+          "allowed": true,
+          "requested_model": "gemini-2.5-flash",
+          "model": "gemini-2.5-flash",
+          "max_output_tokens": 64,
+          "est_input_tokens": 71
+        }
+      },
+      {
+        "seq": 4,
+        "stage": "RESERVATION_CREATED",
+        "at": "2026-11-30 23:54:23.606498",
+        "data": {
+          "reservation_id": "rsv_c2ce3e731e6c4cf0b8afd1e8",
+          "reserved_micros": 182,
+          "budget_ids": [
+            "bdg_8ed276cea3e545c4a614f678",
+            "bdg_0958f847c3b9479dbbfef1bd"
+          ]
+        }
+      },
+      {
+        "seq": 5,
+        "stage": "PROVIDER_FORWARDED",
+        "at": "2026-11-30 23:54:23.611705",
+        "data": {
+          "mode": "mock",
+          "model": "gemini-2.5-flash",
+          "max_tokens": 64,
+          "stream": false
+        }
+      },
+      {
+        "seq": 6,
+        "stage": "PROVIDER_RESPONSE",
+        "at": "2026-11-30 23:54:23.612428",
+        "data": {
+          "http_status": 200,
+          "latency_ms": 0,
+          "response_id": "chatcmpl-mock1796082863612",
+          "provider_model": "gemini-2.5-flash"
+        }
+      },
+      {
+        "seq": 7,
+        "stage": "USAGE_EXTRACTED",
+        "at": "2026-11-30 23:54:23.612501",
+        "data": {
+          "source": "provider",
+          "provider_usage": {
+            "prompt_tokens": 48,
+            "completion_tokens": 50,
+            "total_tokens": 98,
+            "hidden_tokens": 0
+          },
+          "input_tokens": 48,
+          "output_tokens": 50
+        }
+      },
+      {
+        "seq": 8,
+        "stage": "SETTLEMENT",
+        "at": "2026-11-30 23:54:23.615112",
+        "data": {
+          "status": "completed",
+          "ledger_status": "settled",
+          "reserved_micros": 182,
+          "actual_micros": 140,
+          "basis": "provider"
+        }
+      }
+    ],
+    "req_78b9331998c24cad895af959": [
+      {
+        "seq": 1,
+        "stage": "RECEIVED",
+        "at": "2026-11-30 23:54:23.620534",
+        "data": {
+          "path": "/v1/chat/completions",
+          "bytes": 302,
+          "stream": false
+        }
+      },
+      {
+        "seq": 2,
+        "stage": "AUTHENTICATED",
+        "at": "2026-11-30 23:54:23.622759",
+        "data": {
+          "project_id": "prj_0cf05abcd9584d1bab49d48c",
+          "api_key_id": "key_29f28d5f868a414e9bde3e7d"
+        }
+      },
+      {
+        "seq": 3,
+        "stage": "POLICY_EVALUATED",
+        "at": "2026-11-30 23:54:23.626769",
+        "data": {
+          "action": "ALLOW",
+          "allowed": true,
+          "requested_model": "gemini-2.5-flash",
+          "model": "gemini-2.5-flash",
+          "max_output_tokens": 64,
+          "reasoning_reserve_tokens": 1024,
+          "reasoning_effort": "low",
+          "est_input_tokens": 71
+        }
+      },
+      {
+        "seq": 4,
+        "stage": "RESERVATION_CREATED",
+        "at": "2026-11-30 23:54:23.626776",
+        "data": {
+          "reservation_id": "rsv_13257144895f446e82d71c48",
+          "reserved_micros": 2742,
+          "budget_ids": [
+            "bdg_8ed276cea3e545c4a614f678",
+            "bdg_0958f847c3b9479dbbfef1bd"
+          ]
+        }
+      },
+      {
+        "seq": 5,
+        "stage": "PROVIDER_FORWARDED",
+        "at": "2026-11-30 23:54:23.629396",
+        "data": {
+          "mode": "mock",
+          "model": "gemini-2.5-flash",
+          "max_tokens": 64,
+          "reasoning_effort": "low",
+          "stream": false
+        }
+      },
+      {
+        "seq": 6,
+        "stage": "PROVIDER_RESPONSE",
+        "at": "2026-11-30 23:54:23.630012",
+        "data": {
+          "http_status": 200,
+          "latency_ms": 0,
+          "response_id": "chatcmpl-mock1796082863629",
+          "provider_model": "gemini-2.5-flash"
+        }
+      },
+      {
+        "seq": 7,
+        "stage": "USAGE_EXTRACTED",
+        "at": "2026-11-30 23:54:23.630079",
+        "data": {
+          "source": "provider",
+          "provider_usage": {
+            "prompt_tokens": 48,
+            "completion_tokens": 50,
+            "total_tokens": 98,
+            "hidden_tokens": 0
+          },
+          "input_tokens": 48,
+          "output_tokens": 50
+        }
+      },
+      {
+        "seq": 8,
+        "stage": "SETTLEMENT",
+        "at": "2026-11-30 23:54:23.632325",
+        "data": {
+          "status": "completed",
+          "ledger_status": "settled",
+          "reserved_micros": 2742,
+          "actual_micros": 140,
+          "basis": "provider"
+        }
+      }
+    ],
+    "req_7a165fb042454a84a59b1cd3": [
+      {
+        "seq": 1,
+        "stage": "RECEIVED",
+        "at": "2026-11-30 23:54:23.637923",
+        "data": {
+          "path": "/v1/chat/completions",
+          "bytes": 303,
+          "stream": false
+        }
+      },
+      {
+        "seq": 2,
+        "stage": "AUTHENTICATED",
+        "at": "2026-11-30 23:54:23.640013",
+        "data": {
+          "project_id": "prj_0cf05abcd9584d1bab49d48c",
+          "api_key_id": "key_29f28d5f868a414e9bde3e7d"
+        }
+      },
+      {
+        "seq": 3,
+        "stage": "POLICY_EVALUATED",
+        "at": "2026-11-30 23:54:23.643863",
+        "data": {
+          "action": "ALLOW",
+          "allowed": true,
+          "requested_model": "gemini-2.5-flash",
+          "model": "gemini-2.5-flash",
+          "max_output_tokens": 64,
+          "reasoning_effort": "none",
+          "est_input_tokens": 71
+        }
+      },
+      {
+        "seq": 4,
+        "stage": "RESERVATION_CREATED",
+        "at": "2026-11-30 23:54:23.643871",
+        "data": {
+          "reservation_id": "rsv_f789414857a34205b0f14f4b",
+          "reserved_micros": 182,
+          "budget_ids": [
+            "bdg_8ed276cea3e545c4a614f678",
+            "bdg_0958f847c3b9479dbbfef1bd"
+          ]
+        }
+      },
+      {
+        "seq": 5,
+        "stage": "PROVIDER_FORWARDED",
+        "at": "2026-11-30 23:54:23.646488",
+        "data": {
+          "mode": "mock",
+          "model": "gemini-2.5-flash",
+          "max_tokens": 64,
+          "reasoning_effort": "none",
+          "stream": false
+        }
+      },
+      {
+        "seq": 6,
+        "stage": "PROVIDER_RESPONSE",
+        "at": "2026-11-30 23:54:23.647109",
+        "data": {
+          "http_status": 200,
+          "latency_ms": 0,
+          "response_id": "chatcmpl-mock1796082863646",
+          "provider_model": "gemini-2.5-flash"
+        }
+      },
+      {
+        "seq": 7,
+        "stage": "USAGE_EXTRACTED",
+        "at": "2026-11-30 23:54:23.647176",
+        "data": {
+          "source": "provider",
+          "provider_usage": {
+            "prompt_tokens": 48,
+            "completion_tokens": 50,
+            "total_tokens": 98,
+            "hidden_tokens": 0
+          },
+          "input_tokens": 48,
+          "output_tokens": 50
+        }
+      },
+      {
+        "seq": 8,
+        "stage": "SETTLEMENT",
+        "at": "2026-11-30 23:54:23.649443",
+        "data": {
+          "status": "completed",
+          "ledger_status": "settled",
+          "reserved_micros": 182,
+          "actual_micros": 140,
+          "basis": "provider"
+        }
+      }
+    ],
+    "req_131f3d4b0b484d308d717303": [
+      {
+        "seq": 1,
+        "stage": "POLICY_EVALUATED",
+        "at": "2026-11-30 23:54:23.659786",
+        "data": {
+          "action": "ALLOW",
+          "allowed": true,
+          "requested_model": "gemini-2.5-flash",
+          "model": "gemini-2.5-flash",
+          "max_output_tokens": 400,
+          "reasoning_effort": "none",
+          "est_input_tokens": 21
+        }
+      },
+      {
+        "seq": 2,
+        "stage": "RESERVATION_CREATED",
+        "at": "2026-11-30 23:54:23.659794",
+        "data": {
+          "reservation_id": "rsv_07f2433d04894b9d99c5087a",
+          "reserved_micros": 1007,
+          "budget_ids": [
+            "bdg_8ed276cea3e545c4a614f678",
+            "bdg_0958f847c3b9479dbbfef1bd"
+          ]
+        }
+      },
+      {
+        "seq": 3,
+        "stage": "CLIENT_DISCONNECTED",
+        "at": "2026-11-30 23:54:23.663307",
+        "data": {
+          "delivered_output_tokens_est": 0
+        }
+      },
+      {
+        "seq": 4,
+        "stage": "USAGE_EXTRACTED",
+        "at": "2026-11-30 23:54:23.663348",
+        "data": {
+          "source": "reserved",
+          "input_tokens": 21,
+          "output_tokens": 0,
+          "uncertainty": "client_disconnected_before_usage"
+        }
+      },
+      {
+        "seq": 5,
+        "stage": "SETTLEMENT",
+        "at": "2026-11-30 23:54:23.666141",
+        "data": {
+          "status": "client_closed",
+          "ledger_status": "settled",
+          "reserved_micros": 1007,
+          "actual_micros": 1007,
+          "basis": "reserved",
+          "uncertainty": "client_disconnected_before_usage"
+        }
+      }
+    ]
+  },
+  "pricing_checks": [
+    {
+      "request_id": "req_76c803fe984e431bb23f28a3",
+      "charged_micros": 127,
+      "recomputed_micros": 127,
+      "rates": {
+        "version": "03a8fe45355de61a",
+        "checked": "2026-11-30",
+        "model": "gemini-2.5-flash",
+        "tier": "standard",
+        "input_per_1m": 0.3,
+        "output_per_1m": 2.5
+      },
+      "match": true
+    },
+    {
+      "request_id": "req_3e9cdce317734008bc0946a4",
+      "charged_micros": 127,
+      "recomputed_micros": 127,
+      "rates": {
+        "version": "03a8fe45355de61a",
+        "checked": "2026-11-30",
+        "model": "gemini-2.5-flash",
+        "tier": "standard",
+        "input_per_1m": 0.3,
+        "output_per_1m": 2.5
+      },
+      "match": true
+    },
+    {
+      "request_id": "req_c99a74190640466db6259d84",
+      "charged_micros": 140,
+      "recomputed_micros": 140,
+      "rates": {
+        "version": "03a8fe45355de61a",
+        "checked": "2026-11-30",
+        "model": "gemini-2.5-flash",
+        "tier": "standard",
+        "input_per_1m": 0.3,
+        "output_per_1m": 2.5
+      },
+      "match": true
+    },
+    {
+      "request_id": "req_78b9331998c24cad895af959",
+      "charged_micros": 140,
+      "recomputed_micros": 140,
+      "rates": {
+        "version": "03a8fe45355de61a",
+        "checked": "2026-11-30",
+        "model": "gemini-2.5-flash",
+        "tier": "standard",
+        "input_per_1m": 0.3,
+        "output_per_1m": 2.5
+      },
+      "match": true
+    },
+    {
+      "request_id": "req_7a165fb042454a84a59b1cd3",
+      "charged_micros": 140,
+      "recomputed_micros": 140,
+      "rates": {
+        "version": "03a8fe45355de61a",
+        "checked": "2026-11-30",
+        "model": "gemini-2.5-flash",
+        "tier": "standard",
+        "input_per_1m": 0.3,
+        "output_per_1m": 2.5
+      },
+      "match": true
+    }
+  ],
+  "reconciliation": {
+    "consistent": true,
+    "project_spent_micros": 1681,
+    "reservations_charged_micros": 1681,
+    "held_reservations": 0,
+    "overage_micros": 0,
+    "estimated_usage_requests": 1
+  },
+  "uncertainties": [
+    {
+      "request_id": "req_131f3d4b0b484d308d717303",
+      "reason": "client_disconnected_before_usage",
+      "basis": "reservation",
+      "detail": "Client disconnected before the provider reported usage",
+      "delivered_output_tokens_est": 0
+    },
+    "One sample per check: a pass shows the behaviour occurred once, not that it always holds.",
+    "Charges are re-computed from the gateway's price table, not compared with the provider's bill. Match provider_response_id against the provider's billing export to close that gap.",
+    "Hidden reasoning is read from total_tokens - prompt_tokens - completion_tokens (Gemini's OpenAI-compatible layer) or completion_tokens_details.reasoning_tokens when present."
+  ],
+  "note": "NOT live evidence: this run used a mock upstream."
+}
