@@ -3,6 +3,7 @@ migrations. Works on Postgres (production, Supabase included) and SQLite (local 
 
 Money is stored as integer micro-USD (1 USD = 1_000_000) so arithmetic is exact and the
 same on every database."""
+import os
 from pathlib import Path
 from typing import Optional
 
@@ -294,7 +295,21 @@ def make_engine(url: str) -> Engine:
             cur.close()
 
         return eng
-    return create_engine(url, pool_pre_ping=True, pool_size=10, max_overflow=20)
+    # Each replica opens at most pool_size + max_overflow connections. Size Postgres max_connections for
+    # replicas x that + the reconciler, migrate and backup jobs; when the pool is busy a request waits up to
+    # pool_timeout for a connection, and only then fails closed (503), instead of exhausting the server.
+    return create_engine(url, pool_pre_ping=True, pool_size=_pool_int("DOW_DB_POOL_SIZE", 10),
+                         max_overflow=_pool_int("DOW_DB_MAX_OVERFLOW", 5),
+                         pool_timeout=_pool_int("DOW_DB_POOL_TIMEOUT_S", 10))
+
+
+def _pool_int(name: str, default: int) -> int:
+    """Validated at startup by config (check-config); a bad value here falls back to the default."""
+    try:
+        v = int(os.getenv(name) or default)
+    except ValueError:
+        return default
+    return v if v >= 0 else default
 
 
 def get_engine() -> Engine:

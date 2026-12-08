@@ -115,6 +115,9 @@ def new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:24]}"
 
 
+LAST_USED_RESOLUTION = timedelta(seconds=60)
+
+
 def hash_key(plaintext: str) -> str:
     return hashlib.sha256(plaintext.encode("utf-8")).hexdigest()
 
@@ -270,7 +273,17 @@ class Ledger:
             proj = conn.execute(select(projects).where(projects.c.id == key["project_id"])).mappings().first()
             if not proj:
                 return None
-            conn.execute(update(api_keys).where(api_keys.c.id == key["id"]).values(last_used_at=utcnow()))
+            now = utcnow()
+            last = key["last_used_at"]
+            if last is not None and last.tzinfo is None:
+                last = last.replace(tzinfo=timezone.utc)
+            if last is None or now - last >= LAST_USED_RESOLUTION:
+                # At most one write per key per minute: every request writing this row made all traffic on one key
+                # queue behind a single row lock (measured with tools/load_test.py across 4 replicas).
+                conn.execute(update(api_keys).where(and_(
+                    api_keys.c.id == key["id"],
+                    or_(api_keys.c.last_used_at.is_(None), api_keys.c.last_used_at < now - LAST_USED_RESOLUTION))
+                ).values(last_used_at=now))
             return AuthContext(project=dict(proj), api_key_id=key["id"])
 
     # ------------------------------------------------------------------ budgets

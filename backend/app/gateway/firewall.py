@@ -163,8 +163,17 @@ def authorize(ledger: Ledger, auth: AuthContext, body: Dict[str, Any], scope: Re
         gateway_version=_GW["version"], gateway_commit=_GW["commit"], gateway_instance=_GW["instance"],
     )
     if decision.allowed:
-        ledger.log_request(**base, decision="ALLOW", reasons=decision.details or None, status="in_flight",
-                           reserved_micros=decision.reserved_micros)
+        try:
+            ledger.log_request(**base, decision="ALLOW", reasons=decision.details or None, status="in_flight",
+                               reserved_micros=decision.reserved_micros)
+        except Exception:
+            # The request will be refused (fail closed), so give its reservation back at once instead of leaving
+            # it held until the reconciler charges it in full. If even that fails, the reconciler still does.
+            try:
+                ledger.release(decision.reservation_id)
+            except Exception:  # noqa: BLE001
+                pass
+            raise
     else:
         ledger.log_request(**base, decision="HOLD" if decision.action == "HOLD" else "BLOCK",
                            reasons=decision.details, status="blocked", reserved_micros=0, actual_micros=0)

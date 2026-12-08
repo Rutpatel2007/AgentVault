@@ -57,6 +57,10 @@ Checks (errors in every environment unless marked):
 | `DOW_RECONCILE_INTERVAL_S` | `60` | Reconciler period |
 | `DOW_MAX_BODY_BYTES` | `8000000` | Largest `/v1` request body (413 above it) |
 | `DOW_ADMIN_MAX_BODY_BYTES` | `1000000` | Largest admin request body |
+| `DOW_METRICS_TOKEN` (or `_FILE`) | unset | Bearer token for `GET /metrics` (Prometheus); unset means `/metrics` is 404 |
+| `DOW_DB_POOL_SIZE` / `DOW_DB_MAX_OVERFLOW` | `10` / `5` | Postgres connections per replica (steady / burst) |
+| `DOW_DB_POOL_TIMEOUT_S` | `10` | How long a request waits for a free connection before failing closed (503) |
+| `POSTGRES_MAX_CONNECTIONS` | `200` | Compose only: Postgres `max_connections`; keep it above replicas x (pool + overflow) + 10 |
 | `DOW_GIT_COMMIT` | from `git rev-parse` | Commit recorded on every request (a build argument of the image) |
 | `DOW_LIVE_MAX_USD` | `0.05` | Spending ceiling of one live validation run |
 | `DOW_LAB_ALLOW_LIVE` | `0` | Lets an admin run the Lab's runaway demo against the real provider (max $0.05) |
