@@ -39,6 +39,7 @@ All notable changes to Denial of Wallet. Versions follow semantic versioning; th
 - Release workflow: on a version tag, the full CI, then a multi-architecture image on GitHub Container Registry with an
   SBOM and a signed build-provenance attestation, plus the SDK wheel on a GitHub Release (PyPI is optional). CI
   builds and checks the SDK package. See [docs/releasing.md](docs/releasing.md).
+- Retention: `cli purge --trace-days N --notification-days N` (dry run unless `--yes`, audit-logged).
 - An evaluation guide for organizations: a pilot plan, security questionnaire answers and the gaps
   ([docs/enterprise.md](docs/enterprise.md)).
 

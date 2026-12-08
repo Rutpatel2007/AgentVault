@@ -171,6 +171,20 @@ cd backend && python -m tools.restore_rehearsal --project <compose project> --en
 CI runs this rehearsal after every acceptance test. Run it yourself after each upgrade and at least monthly. Restore
 steps are in [deployment](deployment.md#backup-and-restore).
 
+## Retention
+
+Request records store metadata only (never prompts or completions). The bulk of the database is each request's
+lifecycle trace. Prune old traces and sent notifications on a schedule:
+
+```bash
+python -m app.gateway.cli purge --trace-days 90 --notification-days 30          # counts only
+python -m app.gateway.cli purge --trace-days 90 --notification-days 30 --yes    # deletes, recorded in the audit log
+```
+
+Request records, budgets, approvals and the audit log are kept, because reconciliation and the hash chain are
+checked against them. Evidence packages exported later contain no trace for pruned requests, so export what you need
+to keep first.
+
 ## Audit chain
 
 `python -m app.gateway.cli audit-verify` re-computes the hash chain and exits 1 if anything was changed or removed.

@@ -40,6 +40,9 @@ token counts, costs, decision, reasons, timings, provider response id. It also h
 **Prompts and completions are never stored or logged**: they pass through memory only. Tests check that a marker in a
 prompt never reaches the logs.
 
+**Retention.** `cli purge` deletes request traces and sent notifications older than the ages you choose
+([operations](operations.md#retention)). Run it on a schedule.
+
 **Data residency.** Wherever you run the database. Requests go to the provider endpoint you configure.
 
 **Subprocessors.** None from the software itself. Your LLM provider (for example Google for Gemini) processes the
@@ -94,6 +97,6 @@ Releases ship a multi-architecture image with an SBOM and a signed build-provena
 - SSO (OIDC/SAML) and SCIM provisioning.
 - A hosted (SaaS) offering. Today you run it yourself.
 - Providers that do not speak the OpenAI API natively. Any OpenAI-compatible endpoint works if its models are priced.
-- Automatic deletion of old request records (data retention policies). Use your own database jobs for now.
+- Deleting request records themselves. `cli purge` removes old traces and notifications; the ledger rows are kept.
 - A third-party penetration test and compliance certifications.
 - A software license. Until one is published in the repository, ask the authors before any use beyond evaluation.
