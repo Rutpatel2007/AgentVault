@@ -20,7 +20,7 @@ def get_model_pricing(model: str) -> dict:
     Pricing for a model. Unknown models are priced at the most expensive known model:
     for a security control, under-estimating spend is the unsafe direction.
     """
-    pricing = ProviderPricingConfig.LLM_PRICING.get((model or "").strip())
+    pricing = ProviderPricingConfig.effective_pricing(model)
     return dict(pricing) if pricing else dict(ProviderPricingConfig.most_expensive_pricing())
 
 

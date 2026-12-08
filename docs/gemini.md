@@ -1,8 +1,14 @@
 # Gemini
 
-**Status: not live-validated.** Every gateway behaviour is tested against the built-in mock provider. No request has
-been sent to Gemini through this release. The [live validation harness](live-validation.md) answers the open questions
-below with your key, for at most $0.05.
+**Status: partly live-validated.** On 2026-12-08 the [live validation harness](live-validation.md) ran the safe tier
+against Gemini with `gemini-3.5-flash-lite` (8 provider requests, $0.000107): basic and sequential requests, provider
+errors, timeouts, client disconnects and local refusals passed, with charges and usage re-computing exactly. The
+streaming check met a provider 503 on that run and still needs a clean pass; the reasoning and stress tiers have not
+been run live. The other behaviours below are tested against the built-in mock provider only.
+
+**New keys:** Google returned 404 for `gemini-2.5-flash-lite` on chat completions for a key created in December 2026,
+although the model is listed. Use `--model gemini-3.5-flash-lite --max-usd 0.20`: newer models have no documented
+thinking maximum, so the harness reserves 65,536 hidden reasoning tokens ($0.16) as residual exposure.
 
 ## How the gateway talks to Gemini
 
@@ -10,6 +16,9 @@ below with your key, for at most $0.05.
   (`DOW_UPSTREAM_BASE_URL`). Only `POST /chat/completions` is forwarded (streaming and non-streaming).
 - Credential: `GEMINI_API_KEY` (or `GEMINI_API_KEY_FILE`), sent only to that host, never logged.
 - Default model for examples and the harness: `gemini-2.5-flash-lite` (`GEMINI_MODEL`), the cheapest priced model.
+  Keys created recently may not be able to call it; `gemini-3.5-flash-lite` is priced and validated live.
+- Error bodies: Gemini's OpenAI-compatible layer wraps errors in a list (`[{"error": {...}}]`); the gateway relays them
+  unchanged with the provider's status.
 - Usage: read from the response's `usage` (and the final stream chunk with `stream_options.include_usage`, which the
   gateway adds). Billable output is `max(completion_tokens, total_tokens - prompt_tokens)` because Gemini's
   OpenAI-compatible layer leaves hidden reasoning tokens out of `completion_tokens`.
@@ -25,7 +34,10 @@ below with your key, for at most $0.05.
   `max_retries=0`. Retrying is the application's decision; `dow.call(..., retry_rate_limited=True)` retries only the
   gateway's own THROTTLE.
 - Response correlation: the provider's response id and served model are stored on each request and in the evidence.
-- Prices: checked against https://ai.google.dev/gemini-api/docs/pricing on 2026-11-30 (paid tier, standard, text).
+- Prices: checked against https://ai.google.dev/gemini-api/docs/pricing on 2026-11-30 (paid tier, standard, text);
+  `gemini-3.5-flash-lite`, `gemini-3.6-flash` and `gemini-3.8-flash` added from https://aistudio.google.com/docs/pricing
+  on 2026-12-08. Google doubles 3.6 and 3.8 Flash prices on 2027-01-01; the table's `price_changes` applies that on
+  the day.
   Override with `DOW_PRICING_FILE`. The gateway cannot see Google's free-tier quotas or billing.
 
 ## What the provider side needs

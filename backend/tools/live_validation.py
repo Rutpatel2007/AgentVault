@@ -37,6 +37,7 @@ Exit codes: 0 completed (see the report for pass/fail per check), 1 a check fail
 anything (no key, bad model, ceiling, no confirmation), 3 a credential appeared in the output (nothing written).
 """
 import argparse
+import math
 import json
 import os
 import sys
@@ -678,7 +679,9 @@ def main(argv=None, *, interactive: Optional[bool] = None) -> int:
     out.update(ceiling_usd=ceiling, gateway_budget_usd=metering.usd(max(budget, 0)))
     if budget <= 0 or worst > budget:
         pre["ceiling_check"] = ("REFUSED: the ceiling cannot cover the residual exposure plus the planned requests for "
-                                f"{args.model}. Raise DOW_LIVE_MAX_USD or use {DEFAULT_MODEL}.")
+                                f"{args.model}. It needs at least "
+                                f"${math.ceil(metering.usd(residual * in_flight + worst) * 100) / 100:.2f} "
+                                f"(--max-usd or DOW_LIVE_MAX_USD), or use {DEFAULT_MODEL}.")
         print(pre["ceiling_check"])
         return finish("refused", 2)
     pre["ceiling_check"] = "ok: planned worst case + residual exposure fit the ceiling"

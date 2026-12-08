@@ -4,9 +4,10 @@ What this release does not do, or does only partly. Read this before relying on 
 
 ## Validation
 
-- **Nothing is live-validated.** Every test, benchmark and acceptance result is from the built-in mock provider
-  (`MOCK_PROVIDER`). The Gemini harness is ready but has not been run with a key, so Gemini's real usage reporting,
-  reasoning-token behaviour, error shapes and streaming edge cases are untested against the real service.
+- **Partly live-validated.** The safe tier of the Gemini harness has run against the real service once
+  (2026-12-08, `gemini-3.5-flash-lite`, see [gemini.md](gemini.md)); streaming still needs a clean live pass, and
+  reasoning-token behaviour and concurrency are untested live. Every other test, benchmark and acceptance result is
+  from the built-in mock provider (`MOCK_PROVIDER`). Charges have not yet been matched against Google's invoice.
 - **Benchmarks are synthetic.** Workload families are modelled on documented incident patterns, not recorded customer
   traffic. Detection rates, prevented spend and overhead are properties of these workloads on one machine.
 - **Digital Twin accuracy is unknown.** On benchmark runs the twin predicts from a task label while the generator
@@ -25,7 +26,8 @@ What this release does not do, or does only partly. Read this before relying on 
   predicted outputs, service tiers) are refused, not forwarded.
 - Tool costs incurred outside the LLM call (search APIs, TTS, your own services) are not seen.
 - Prices come from a hand-maintained table (`1st_trial` `ProviderPricingConfig.LLM_PRICING`, overridable with
-  `DOW_PRICING_FILE`); a provider price change needs a release or a pricing file. Unknown models are refused.
+  `DOW_PRICING_FILE`); a provider price change needs a release or a pricing file, unless it was announced and
+  entered as a dated `price_changes` entry. Unknown models are refused.
 
 ## Enforcement
 
