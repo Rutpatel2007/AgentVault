@@ -91,6 +91,12 @@ class GatewaySettings:
     bootstrap_admin_username: Optional[str] = None
     bootstrap_admin_password: Optional[str] = None
     gemini_model: str = "gemini-2.5-flash-lite"
+    # Public base URL (https://dow.example.com): links in notifications.
+    public_url: Optional[str] = None
+    # Notification delivery: dispatcher period, repeat-collapsing window, private destinations allowed.
+    notify_interval_s: int = 5
+    notify_dedupe_s: int = 900
+    notify_allow_private_networks: bool = False
     # Database connections per replica (validated here; used by db.make_engine).
     db_pool_size: int = 10
     db_max_overflow: int = 5
@@ -209,6 +215,10 @@ def _load() -> GatewaySettings:
         bootstrap_admin_username=bu,
         bootstrap_admin_password=bp,
         gemini_model=os.getenv("GEMINI_MODEL") or "gemini-2.5-flash-lite",
+        public_url=(os.getenv("DOW_PUBLIC_URL") or "").rstrip("/") or None,
+        notify_interval_s=_raw_int("DOW_NOTIFY_INTERVAL_S", 5, errors, 1),
+        notify_dedupe_s=_raw_int("DOW_NOTIFY_DEDUPE_S", 900, errors, 1),
+        notify_allow_private_networks=_flag("DOW_NOTIFY_ALLOW_PRIVATE_NETWORKS", False),
         db_pool_size=_raw_int("DOW_DB_POOL_SIZE", 10, errors, 1),
         db_max_overflow=_raw_int("DOW_DB_MAX_OVERFLOW", 5, errors, 0),
         db_pool_timeout_s=_raw_int("DOW_DB_POOL_TIMEOUT_S", 10, errors, 1),

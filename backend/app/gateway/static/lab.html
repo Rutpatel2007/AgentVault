@@ -176,13 +176,31 @@ select{max-width:100%;min-width:0;text-overflow:ellipsis}
     </div>
     <div class="runView" id="rv-runaway"></div>
   </section>
+  <section id="notify">
+    <div class="card"><h2>Notifications</h2>
+      <p class="mut">Tell people when the firewall acts: approvals waiting, held runs, blocked agents, budget warnings
+        and overages. Repeats are collapsed (one alert per scope every 15 minutes). Webhook bodies are signed with
+        the channel's secret, shown once below when you create it. Admins only.</p>
+      <div id="nfList"></div></div>
+    <div class="card"><h2>Add a channel</h2>
+      <form id="nfForm" class="row" style="flex-wrap:wrap;gap:8px">
+        <input id="nfName" placeholder="name (e.g. ops-alerts)" required maxlength="200">
+        <select id="nfKind"><option value="slack">Slack incoming webhook</option><option value="webhook">Signed webhook</option></select>
+        <input id="nfUrl" placeholder="https://hooks.slack.com/services/..." required style="min-width:340px">
+        <select id="nfProject"></select>
+        <button class="b">Add</button></form>
+      <div id="nfEvents" class="row" style="flex-wrap:wrap;gap:12px;margin-top:8px"></div>
+      <p id="nfOut" class="mut"></p></div>
+    <div class="card"><h2>Recent deliveries</h2><div id="nfRecent"></div></div>
+  </section>
 </main>
 <div id="drawer"></div>
 
 <script>
 "use strict";
 const TABS = [["monitor","Gateway Monitor"],["attacks","Attack Lab"],["failures","Failure Demonstration"],["approvals","Human Approval"],
-  ["twin","Digital Twin"],["ledger","Economic Ledger"],["evidence","Evidence & Audit"],["runaway","Runaway Research Agent"]];
+  ["twin","Digital Twin"],["ledger","Economic Ledger"],["evidence","Evidence & Audit"],["runaway","Runaway Research Agent"],
+  ["notify","Notifications"]];
 const SECTION_OF = {failure_recovery: "failures", approval_retry: "approvals", twin_live_comparison: "twin", runaway_research_agent: "runaway"};
 const LOADING = `<p class="mut">Loading…</p>`;
 // Loading, error (with retry) and content states for one area of the page.
@@ -263,7 +281,7 @@ function show(t) {
   if (t === "login" || t === "mfa") return;
   tab = t;
   ({monitor: refreshMonitor, attacks: loadSection, failures: loadSection, approvals: loadApprovals, twin: loadTwin,
-    ledger: loadLedger, evidence: loadEvidence, runaway: loadSection}[t])(t);
+    ledger: loadLedger, evidence: loadEvidence, runaway: loadSection, notify: loadNotify}[t])(t);
 }
 
 // ---------------------------------------------------------------- projects
@@ -673,6 +691,54 @@ async function exportEvidence(pid, run) {
     $("#evOut").innerHTML = `Downloaded. manifest.json SHA-256 <code>${esc(sha)}</code> (this export is recorded in the audit log).`;
   } catch (e) { $("#evOut").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
 }
+
+// ---------------------------------------------------------------- notifications
+const NF_DEFAULT = ["approval.requested", "run.held", "request.blocked", "budget.warning", "request.overage"];
+async function loadNotify() {
+  if (me && me.role !== "admin") { $("#nfList").innerHTML = `<p class="mut">Only admins manage notification channels.</p>`; return; }
+  await guard($("#nfList"), async () => {
+    const d = await api("/admin/notifications/channels");
+    if (!$("#nfEvents").dataset.loaded) {
+      $("#nfEvents").innerHTML = d.events.filter(e => e !== "test").map(e =>
+        `<label><input type="checkbox" value="${esc(e)}" ${NF_DEFAULT.includes(e) ? "checked" : ""}> ${esc(e)}</label>`).join("");
+      $("#nfEvents").dataset.loaded = "1";
+    }
+    $("#nfProject").innerHTML = `<option value="">all projects</option>` + projects.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+    $("#nfList").innerHTML = d.channels.length ? `<table><tr><th>name</th><th>kind</th><th>destination</th><th>project</th><th>events</th><th>enabled</th><th></th></tr>` +
+      d.channels.map(c => `<tr><td>${esc(c.name)}</td><td>${esc(c.kind)}</td><td><code>${esc(c.destination_host)}</code></td>
+        <td>${c.project_id ? esc(pname(c.project_id)) : "<span class='mut'>all</span>"}</td><td>${c.events.map(esc).join(", ")}</td>
+        <td>${c.enabled ? "<span class='ok'>yes</span>" : "no"}</td>
+        <td><button class="b" data-test="${esc(c.id)}">Send test</button> <button class="b" data-toggle="${esc(c.id)}" data-on="${c.enabled ? 1 : 0}">${c.enabled ? "Disable" : "Enable"}</button>
+          <button class="b" data-del="${esc(c.id)}">Delete</button></td></tr>`).join("") + `</table>`
+      : `<p class="mut">No channels yet. Add one below.</p>`;
+    $("#nfList").querySelectorAll("[data-test]").forEach(b => b.onclick = async () => {
+      try { const r = await api(`/admin/notifications/channels/${encodeURIComponent(b.dataset.test)}/test`, {method: "POST"});
+        $("#nfOut").innerHTML = r.delivered ? `<span class="ok">Test delivered.</span>` : `<span class="err">Test failed: ${esc(r.error)}</span>`; }
+      catch (e) { $("#nfOut").innerHTML = `<span class="err">${esc(e.message)}</span>`; } });
+    $("#nfList").querySelectorAll("[data-toggle]").forEach(b => b.onclick = async () => {
+      await api(`/admin/notifications/channels/${encodeURIComponent(b.dataset.toggle)}`, {method: "PATCH", body: JSON.stringify({enabled: b.dataset.on !== "1"})});
+      delete $("#nfList").dataset.loaded; loadNotify(); });
+    $("#nfList").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+      if (!confirm("Delete this channel? Undelivered notifications for it are dropped.")) return;
+      await api(`/admin/notifications/channels/${encodeURIComponent(b.dataset.del)}`, {method: "DELETE"});
+      delete $("#nfList").dataset.loaded; loadNotify(); });
+    const recent = (await api("/admin/notifications?limit=30")).notifications;
+    $("#nfRecent").innerHTML = recent.length ? `<table><tr><th>time (UTC)</th><th>event</th><th>status</th><th>attempts</th><th>last error</th></tr>` +
+      recent.map(n => `<tr><td>${esc(String(n.created_at).slice(0, 19))}</td><td>${esc(n.event)}</td><td>${esc(n.status)}</td>
+        <td>${esc(n.attempts)}</td><td>${esc(n.last_error || "")}</td></tr>`).join("") + `</table>` : `<p class="mut">Nothing sent yet.</p>`;
+  });
+}
+$("#nfForm").onsubmit = async e => {
+  e.preventDefault(); $("#nfOut").textContent = "";
+  const events = [...$("#nfEvents").querySelectorAll("input:checked")].map(i => i.value);
+  try {
+    const c = await api("/admin/notifications/channels", {method: "POST", body: JSON.stringify({name: $("#nfName").value,
+      kind: $("#nfKind").value, url: $("#nfUrl").value.trim(), project_id: $("#nfProject").value || null, events})});
+    $("#nfUrl").value = ""; $("#nfName").value = "";
+    $("#nfOut").innerHTML = c.signing_secret ? `Channel added. Signing secret (shown once; verify <code>X-DoW-Signature</code> with it): <code>${esc(c.signing_secret)}</code>` : "Channel added.";
+    delete $("#nfList").dataset.loaded; loadNotify();
+  } catch (err) { $("#nfOut").innerHTML = `<span class="err">${esc(err.message)}</span>`; }
+};
 
 if (token) useToken(token);
 </script>

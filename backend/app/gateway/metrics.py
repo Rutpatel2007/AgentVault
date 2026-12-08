@@ -33,6 +33,7 @@ HELP = {
     "dow_overage_micro_usd_total": ("counter", "Money charged above the reserved worst case, in micro-USD"),
     "dow_gateway_overhead_seconds": ("histogram", "Time from receiving a request to forwarding it (authorization)"),
     "dow_provider_latency_seconds": ("histogram", "Time from forwarding to the provider's response headers"),
+    "dow_notifications_total": ("counter", "Notification delivery attempts, by outcome and event"),
     "dow_reservations_held": ("gauge", "Reservations currently held (shared state; same on every replica)"),
     "dow_reservations_held_micro_usd": ("gauge", "Money currently held by reservations, in micro-USD"),
     "dow_reservations_overdue": ("gauge", "Held reservations past their expiry, waiting for the reconciler"),

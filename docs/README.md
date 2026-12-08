@@ -17,6 +17,7 @@ reaches the provider. Version 1.0.0-rc1.
 | [Budget policies](budget-policies.md) | Scopes, windows, request caps and reasoning reserves |
 | [Interventions](interventions.md) | ALLOW, WARN, THROTTLE, CLAMP, DOWNGRADE, HOLD, BLOCK and every response code |
 | [Approvals](approvals.md) | The HOLD workflow and operator decisions |
+| [Notifications](notifications.md) | Slack and signed webhooks for approvals, held runs, blocks, warnings, overages |
 | [Multi-agent runs](multi-agent.md) | Parent and child runs, fan-out caps and roll-up |
 | [Digital Twin](digital-twin.md) | Pre-run cost plans, fail-closed selection, held runs and accuracy |
 | [Ledger and settlement](ledger.md) | Reservations, settlement, failure behaviour, traces and evidence |

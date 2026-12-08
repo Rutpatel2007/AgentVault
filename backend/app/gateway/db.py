@@ -213,6 +213,42 @@ audit_head = Table(
     Column("hash", String(64), nullable=False),
 )
 
+# Where notifications go (docs/notifications.md). project_id null: every project. url is a secret (Slack webhook
+# URLs are credentials); secret signs webhook bodies.
+notification_channels = Table(
+    "dow_notification_channels", metadata,
+    Column("id", String(40), primary_key=True),
+    Column("name", String(200), nullable=False),
+    Column("kind", String(20), nullable=False),  # webhook | slack
+    Column("url", Text, nullable=False),
+    Column("secret", String(100), nullable=True),
+    Column("project_id", String(40), ForeignKey("dow_projects.id"), nullable=True),
+    Column("events", JSON, nullable=False),
+    Column("enabled", Boolean, nullable=False),
+    Column("created_by", String(200), nullable=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+# Outbox: one row per (channel, event); a dispatcher loop on every replica claims and delivers them.
+notifications = Table(
+    "dow_notifications", metadata,
+    Column("id", String(40), primary_key=True),
+    Column("channel_id", String(40), nullable=False, index=True),
+    Column("project_id", String(40), nullable=True),
+    Column("event", String(40), nullable=False),
+    Column("dedupe_key", String(40), nullable=False, unique=True),
+    Column("payload", JSON, nullable=False),
+    Column("status", String(20), nullable=False),  # pending | sending | delivered | failed
+    Column("attempts", Integer, nullable=False),
+    Column("next_attempt_at", DateTime(timezone=True), nullable=False),
+    Column("claim", String(32), nullable=True),
+    Column("claimed_at", DateTime(timezone=True), nullable=True),
+    Column("last_error", String(100), nullable=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("delivered_at", DateTime(timezone=True), nullable=True),
+    Index("ix_dow_notifications_due", "status", "next_attempt_at"),
+)
+
 operators = Table(
     "dow_operators", metadata,
     Column("id", String(40), primary_key=True),

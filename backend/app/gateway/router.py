@@ -27,7 +27,7 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from app.gateway import metering, metrics
+from app.gateway import metering, metrics, notify
 from app.gateway.config import get_settings
 from app.gateway.firewall import (
     CANNOT_DISABLE_THINKING, SCOPE_ID_RE, Authorization, RequestScope, _thinks_by_default, authorize, event,
@@ -312,6 +312,9 @@ async def _settle(a: Authorization, *, status: str, input_tokens: int, output_to
             metrics.inc("dow_charged_micro_usd_total", actual)
             if overage:
                 metrics.inc("dow_overage_micro_usd_total", overage)
+                project = await anyio.to_thread.run_sync(ledger.get_project, a.project_id)
+                if project:
+                    await anyio.to_thread.run_sync(notify.on_overage, a, project, overage)
             return actual
         except Exception:  # never raise from accounting into the response path; the reconciler is the backstop
             metrics.inc("dow_settlement_failures_total")
@@ -417,6 +420,7 @@ async def register_run(request: Request):
         return openai_error(400, str(exc), "invalid_request", "invalid_request_error")
     if sel["held"]:
         reason = sel["selection"]["held_reason"]
+        await anyio.to_thread.run_sync(notify.on_run_held, auth.project, run_id, reason)
         return openai_error(409, reason, "no_admissible_plan", dow={
             "action": "HOLD", "run_id": run_id, "status": "held", "trigger": "twin_policy",
             "rejected_alternatives": sel["selection"]["rejected_alternatives"],
@@ -602,6 +606,8 @@ async def chat_completions(request: Request):
         return openai_error(503, "Economic firewall unavailable; request blocked (fail closed)",
                             "firewall_unavailable", "server_error")
     metrics.inc("dow_decisions_total", action=a.action, code=(a.error_code or "blocked") if not a.allowed else "ok")
+    if not a.allowed or any(d.get("code") == "budget_warning" for d in a.details):
+        await anyio.to_thread.run_sync(notify.on_decision, a, auth.project)
     if not a.allowed:
         return openai_error(a.http_status, "; ".join(a.reasons), a.error_code or "blocked",
                             headers=_dow_headers(a), dow=_dow_error_detail(a))
