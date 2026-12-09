@@ -63,9 +63,9 @@ Status: **Ready** = usable as is. **Partial** = usable but something the page ne
 | Edit settings, suspend or reactivate project | `/admin/projects/{id}` | PATCH | A | `ProjectPatch`: `status` (`active`\|`suspended`), `allowed_models`, token limits, `allow_clamp`, `agent_budget_usd`, `run_budget_usd`, `run_request_limit`, `key_daily_budget_usd`, policy fields | project view | Ready |
 | Policy fields (on create and patch) | same two | | A | `require_run_id`, `key_daily_new_scopes`, `key_requests_per_minute`, `approval_max_extension_usd`, `approval_ttl_s`, `warn_at_pct`, `downgrade_models{}`, `reasoning_effort`, `reasoning_reserve_tokens`, `run_child_limit`, `twin_policy{}` | | Ready |
 | Create API key (shown once) | `/admin/projects/{id}/keys` | POST | A | `{name}` | `{id, project_id, name, key_prefix, created_at, ..., api_key, note}`. **`api_key` is the only time the plaintext exists** | Ready |
-| List API keys (name, prefix, created, last used, revoked) | — | — | — | — | — | **Missing** (G1). Budget rows of `scope_type=key` give ids and spend of keys that have been used, but no name, prefix or revoked state |
+| List API keys (name, prefix, created, last used, revoked) | `/admin/projects/{id}/keys` | GET | V | — | `{keys: [{id, project_id, name, key_prefix, created_at, last_used_at, revoked_at, status}]}`. Never the hash or the key | Ready (added, G1) |
 | Revoke key | `/admin/keys/{key_id}` | DELETE | O | — | `{revoked}`. 404 if already revoked | Ready |
-| Project spend analytics over time | — | — | — | — | — | **Missing** (G2) |
+| Project spend analytics over time | `/admin/spend?project_id=` | GET | V | see Overview | | Ready (added, G2) |
 | Reconciliation (reserved vs settled, by status and usage source) | `/admin/projects/{id}/reconciliation` | GET | V | — | counts and sums by `status` and `usage_source` (`*_usd`) | Ready |
 
 ### Budgets and policies (`/budgets`)
@@ -85,8 +85,8 @@ Status: **Ready** = usable as is. **Partial** = usable but something the page ne
 | Frontend feature | Backend endpoint | Method | Auth | Request schema | Response schema | Status |
 |---|---|---|---|---|---|---|
 | Total spend, budget utilisation | project `total` budget rows from `/usage` (one call per project) | GET | V | — | `spent_usd`, `reserved_usd`, `limit_usd`, `remaining_usd` | Ready (lifetime totals only) |
-| Total requests, requests blocked, active agents **for a time period** with comparison to the previous period | — | — | — | — | — | **Missing** (G2). Counting the last ≤500 requests client-side would mislabel a sample as a total |
-| Spend over time, request volume, reserved vs settled chart (1 h / 24 h / 7 d / 30 d / custom) | — | — | — | — | — | **Missing** (G2) |
+| Total requests, requests blocked, active agents **for a time period** with comparison to the previous period | `/admin/spend?since=&until=&bucket=&project_id=&agent_id=&provider_mode=` (call twice for the previous period) | GET | V (scoped operators: their projects only) | — | `{since, until, bucket, series: [{t, requests, forwarded, in_flight, errors, actions{ALLOW..BLOCK}, reserved_usd, settled_usd, *_micros}], totals: {... , active_agents, models, usage_sources}}` | Ready (added, G2) |
+| Spend over time, request volume, reserved vs settled chart (1 h / 24 h / 7 d / 30 d / custom) | `/admin/spend` with `bucket=minute\|hour\|day` (at most 2000 buckets) | GET | V | — | as above | Ready (added, G2) |
 | Recent activity | `/admin/monitor?limit=` | GET | V, scoped: 404 | `project_id?` | see Live Monitor | Ready (unscoped operators only) |
 | Pending approvals | `/admin/approvals?status=pending` | GET | V, scoped: 404 | — | `{approvals: [ApprovalView + requested_by{run_id, parent_run_id, agent_id, model}, projected_usd]}` | Ready |
 | Held runs | `/admin/held-runs` | GET | V, scoped: 404 | — | `{held_runs: [{project_id, run_id, status, created_at, task, selection, plans}]}` | Ready |
@@ -97,11 +97,11 @@ Status: **Ready** = usable as is. **Partial** = usable but something the page ne
 
 | Frontend feature | Backend endpoint | Method | Auth | Request schema | Response schema | Status |
 |---|---|---|---|---|---|---|
-| Request stream | `/admin/monitor?project_id=&limit=` (≤500, newest first) | GET | V, scoped: 404 | — | `{requests: [EvidenceRecord + overhead_ms]}`. `EvidenceRecord`: `request_id, created_at, completed_at, gateway{version,commit,instance}, execution_mode, provenance, project_id, api_key{id,fingerprint}, scope{run_id,parent_run_id,agent_id}, decision{decision,intervention,reasons,approval_id}, reservation{reserved_micros,est_input_tokens,max_output_tokens}, provider{forwarded,contacted,upstream_status,response_id,requested_model,forwarded_model,served_model,stream}, usage{source,input_tokens,output_tokens,provider_usage,provenance}, pricing{...}, cost{actual_micros,overage_micros}, settlement{status,uncertainty}` | **Partial**: polling only; no `since` or cursor; filters by project only (G3) |
+| Request stream | `/admin/monitor?project_id=&limit=` (≤500, newest first) | GET | V, scoped: 404 | — | `{requests: [EvidenceRecord + overhead_ms]}`. `EvidenceRecord`: `request_id, created_at, completed_at, gateway{version,commit,instance}, execution_mode, provenance, project_id, api_key{id,fingerprint}, scope{run_id,parent_run_id,agent_id}, decision{decision,intervention,reasons,approval_id}, reservation{reserved_micros,est_input_tokens,max_output_tokens}, provider{forwarded,contacted,upstream_status,response_id,requested_model,forwarded_model,served_model,stream}, usage{source,input_tokens,output_tokens,provider_usage,provenance}, pricing{...}, cost{actual_micros,overage_micros}, settlement{status,uncertainty}` | Ready (G3 added `since`, `before`, `agent_id`, `run_id`, `model`, `decision`, `status`, a per-row `action` and `server_time`). Still polling |
 | Lifecycle (in flight → settled) | `settlement.status` changes between polls (`in_flight`, `completed`, `blocked`, ...) | GET | V | | | Ready via polling. It is labelled as polling, never as "live socket" |
 | Latency | `completed_at − created_at` (end to end), `overhead_ms` (gateway's own) | | | | | Ready |
 | Request detail drawer | `/admin/requests/{request_id}` | GET | V (scoped to owning project) | — | `{request: full row with *_usd, evidence: EvidenceRecord, trace: [{seq, stage, at, data}]}`. Stages include POLICY_EVALUATED, RESERVATION_CREATED, BLOCKED/HELD, settlement | Ready |
-| Filters: agent, model, status, enforcement action, time range | — (client-side over the fetched window only) | | | | | **Partial** (G3) |
+| Filters: agent, model, status, enforcement action, time range | `/admin/monitor` query parameters | GET | V | | | Ready (added, G3; ladder stage filtering by `decision` server-side and `action` client-side) |
 
 Enforcement action is stored as `decision` (`ALLOW`, `HOLD` or `BLOCK`), plus `intervention` (comma list such as `WARN,CLAMP,DOWNGRADE`), plus `reasons[].action`. THROTTLE is stored as `decision=BLOCK` with a reason whose `action` is `THROTTLE` and whose code is `rate_limited`. The UI derives the ladder stage from these three fields. It does not invent a field.
 
@@ -110,8 +110,8 @@ Enforcement action is stored as `decision` (`ALLOW`, `HOLD` or `BLOCK`), plus `i
 | Frontend feature | Backend endpoint | Method | Auth | Request schema | Response schema | Status |
 |---|---|---|---|---|---|---|
 | Agent list with budget, spend, request count | `/usage` → `budgets` where `scope_type=agent` (a `total` row is created for every agent the gateway has seen) | GET | V | — | `BudgetView` | Ready (per project) |
-| Last activity, request history | `/usage` requests filtered by `agent_id` client-side (≤500) | GET | V | | | **Partial** (G3) |
-| Agent spend history chart | — | — | — | — | — | **Missing** (G2) |
+| Last activity, request history | `/admin/monitor?project_id=&agent_id=` | GET | V, scoped: 404 | | | Ready (added, G3) |
+| Agent spend history chart | `/admin/spend?project_id=&agent_id=` | GET | V | | | Ready (added, G2) |
 | Agent budget | `PUT /admin/projects/{id}/budgets` `{scope_type: agent, scope_key: <agent>}` | PUT | A | | | Ready |
 | Create agent | — | — | — | — | — | **Not a gap.** Agents are created by traffic (the `X-DoW-Agent` header). The UI explains this instead of offering a fake "Create agent" button |
 | Parent/child | Agents have no hierarchy. Runs do (`X-DoW-Parent-Run` → `parent_key`, run tree) | | | | | Shown under runs |
@@ -129,7 +129,8 @@ Enforcement action is stored as `decision` (`ALLOW`, `HOLD` or `BLOCK`), plus `i
 
 | Frontend feature | Backend endpoint | Method | Auth | Request schema | Response schema | Status |
 |---|---|---|---|---|---|---|
-| Submit a task and see three plans before running | `/v1/dow/runs` (registers a run) | POST | **K** | `{run_id, task{description, context_length, complexity_level}, plan_name?, enforce?, margin?}` | run view with `plans[]` (Cost Optimized, Balanced, Quality Optimized), `selection`, `predicted_usd`, `range_usd`, `expected_llm_calls`; or 409 `no_admissible_plan` | **Out of scope** for the console (needs a project key, and it creates a run). **Missing** for operators (G5) |
+| Submit a task and see three plans before running | `/v1/dow/runs` (registers a run) | POST | **K** | `{run_id, task{description, context_length, complexity_level}, plan_name?, enforce?, margin?}` | run view with `plans[]` (Cost Optimized, Balanced, Quality Optimized), `selection`, `predicted_usd`, `range_usd`, `expected_llm_calls`; or 409 `no_admissible_plan` | **Out of scope** for the console (needs a project key, and it creates a run). Use the preview below |
+| Preview the plans for a task without running it | `/admin/projects/{id}/twin/preview` | POST | O | `{task{description, context_length?, complexity_level?: simple\|medium\|complex}, plan_name?, margin?}` | `{provenance: SIMULATED, stored: false, held, selected_plan, selection, plans[], project_remaining_usd, enforced_run_limit_usd, enforced_run_request_limit, twin_policy_enforced, explanation, note}`. Writes nothing | Ready (added, G5) |
 | Plans of a registered run, before/during/after | `/admin/projects/{id}/twin/{run_id}` | GET | V | — | stored plans (assumptions: llm_calls, input/output tokens, retries, steps, tool_calls; predicted/lower/upper; quality_score; risk_score; twin_policy verdict; gateway_policy fit), progress from the request log, and the error after completion | Ready |
 | Prediction accuracy | `/admin/projects/{id}/prediction-accuracy` | GET | V | — | `{completed_runs, sufficient_data, mape_pct, mean_abs_error_usd, median_abs_error_usd, underestimation_rate, range_coverage, actual_over_predicted, runs_with_zero_spend, note, runs[]}` | Ready. It states itself when there are fewer than 20 runs |
 | Held runs | `/admin/projects/{id}/held-runs`, `/admin/held-runs` | GET | V | — | held runs with plans | Ready |
@@ -149,8 +150,8 @@ The labels "Economy / Balanced / Quality" in the brief map to the engine's real 
 
 | Frontend feature | Backend endpoint | Method | Auth | Request schema | Response schema | Status |
 |---|---|---|---|---|---|---|
-| Project audit log | `/admin/projects/{id}/audit?limit=` (≤1000) | GET | V | — | `{events: [{id, project_id, actor, action, target, details, created_at, actor_id, actor_role, auth_method, seq, prev_hash, hash}]}` | **Partial**: no filters, no paging (G4) |
-| Admin events with no project (logins, operator changes, channel changes, reconcile, retention purge) | — | — | — | — | — | **Missing** (G4) |
+| Project audit log | `/admin/projects/{id}/audit?limit=` (≤1000) | GET | V | — | `{events: [{id, project_id, actor, action, target, details, created_at, actor_id, actor_role, auth_method, seq, prev_hash, hash}]}` | Ready (G4 added `action` (exact, or prefix ending in `.`), `actor`, `since`, `until`, `before_seq` and `next_before_seq`) |
+| Whole audit log, including events with no project (logins, operator changes, channel changes, reconcile, retention purge) | `/admin/audit?project_id=&no_project=&action=&actor=&since=&until=&before_seq=&limit=` | GET | A | — | `{events: [...], next_before_seq}` | Ready (added, G4) |
 | Verify audit hash chain | `/admin/audit/verify` | GET | A | — | `{ok, ...}`. `ok=false` names the first changed or removed event | Ready. A green state is shown only for `ok: true` from this call |
 | Export evidence package | `/admin/projects/{id}/evidence?since=&until=&run_id=` | GET | V | — | ZIP download, header `X-DoW-Manifest-SHA256`. The export is audited | Ready |
 | Verify an evidence package | offline only: `manifest.json` with SHA-256 per file, check described in `docs/security.md` / `docs/ledger.md` | — | — | — | — | **Missing as an API.** The UI can verify the hashes in the browser (Web Crypto) against the package's own manifest and must say exactly that: it checks integrity, not authenticity, unless the audit HMAC key is involved |
@@ -193,6 +194,8 @@ The labels "Economy / Balanced / Quality" in the brief map to the engine's real 
 
 ## 4. Gaps and the smallest safe backend additions
 
+G1 to G5 were approved by RUT on 2026-12-09 and are implemented in `backend/app/gateway/console_api.py` (with the monitor and project-audit filters in `admin.py`), tested in `backend/tests/test_console_api.py`. G6 to G10 are not implemented.
+
 All of these are read-only or follow existing patterns. None of them touches the firewall, the ledger's reservation or settlement logic, or the schema, except where noted. Each would get tests next to the existing ones, a regenerated `docs/api-reference.md` and an entry in `CHANGELOG.md`.
 
 | # | Need | Proposed addition | Role | Schema change | Priority |
@@ -230,6 +233,6 @@ All of these are read-only or follow existing patterns. None of them touches the
 7. **`/health/ready` is unauthenticated**, which is intended for load balancers. It reveals the environment name and whether a provider is configured. That was already accepted in the security review, and the console only reads it.
 8. **Unbounded lists**: `/usage` returns every budget row of a project (one per run ever seen). Projects with many runs will make the Budgets page slow. G2 and G3 help, and budget-row paging may be needed later.
 
-## 7. Test baseline
+## 7. Test baseline (Phase 0)
 
 Full backend suite on this branch before any change, SQLite: **317 passed, 0 failed** (`python -m pytest -q`, 1 min 48 s, 2026-12-09). Phase 0 changed no code.
