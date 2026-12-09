@@ -22,3 +22,5 @@ backend/test_gemini.py
 release
 *.png
 !1st_trial/wallet.png
+frontend/node_modules
+frontend/dist

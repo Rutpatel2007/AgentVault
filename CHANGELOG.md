@@ -5,6 +5,16 @@ All notable changes to Denial of Wallet. Versions follow semantic versioning; th
 
 ## Unreleased
 
+### AgentVault console (Phase 1 of the frontend)
+- New React console in `frontend/`, served by the gateway at `/dashboard` and the other console routes with its own
+  strict CSP (scripts, fonts and images from its own origin only). Sign-in with password, TOTP code or the bootstrap
+  token; forced two-factor enrolment when required; sign-out revokes the session; any 401 ends the session.
+- App shell: collapsible sidebar, mobile drawer, project switcher (mock-mode projects hidden by default), gateway
+  readiness and environment from `/health/ready`, and a notification centre with real pending approvals and held runs.
+- Pages not built yet say so and name the endpoints they will use; no sample data is shown.
+- `/` redirects to `/dashboard` when the console is built, and to `/lab` otherwise. The Docker image builds the console
+  in a Node stage; the runtime image stays Python only. CI has a new console job (types, lint, tests, build, audit).
+
 ### Console API (frontend groundwork)
 - Read-only admin endpoints for the AgentVault console, from the Phase 0 audit
   ([FRONTEND_BACKEND_MAPPING.md](FRONTEND_BACKEND_MAPPING.md)): `GET /admin/projects/{id}/keys` (key metadata, never

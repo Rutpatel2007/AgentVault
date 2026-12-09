@@ -12,7 +12,7 @@ from tests.test_gateway import gw  # noqa: F401
 
 def fresh_app(monkeypatch, **env):
     for k in ("DOW_ENABLE_LEGACY_API", "DOW_ENV", "DOW_LOGIN_RATE_PER_MIN", "DATABASE_URL", "DOW_ADMIN_TOKEN",
-              "DOW_ALLOWED_ORIGINS", "DOW_ENABLE_API_DOCS"):
+              "DOW_ALLOWED_ORIGINS", "DOW_ENABLE_API_DOCS", "DOW_CONSOLE_DIR"):
         monkeypatch.delenv(k, raising=False)
     for k, v in env.items():
         monkeypatch.setenv(k, v)
@@ -21,8 +21,8 @@ def fresh_app(monkeypatch, **env):
     return create_app()
 
 
-def test_legacy_api_and_its_direct_gemini_route_are_off_by_default(monkeypatch, gw):
-    c = TestClient(fresh_app(monkeypatch))
+def test_legacy_api_and_its_direct_gemini_route_are_off_by_default(monkeypatch, gw, tmp_path):
+    c = TestClient(fresh_app(monkeypatch, DOW_CONSOLE_DIR=str(tmp_path / "no-console")))  # console not built
     for path in ("/agents/a1/ai-analysis", "/agents/", "/events/", "/dashboard/summary", "/digital-twin/simulate"):
         assert c.get(path).status_code in (404, 405), path
     r = c.get("/", follow_redirects=False)
@@ -39,11 +39,14 @@ def test_the_only_forwarding_route_is_the_gateway(monkeypatch, gw):
                 yield from walk(r.original_router.routes, prefix + (getattr(r.original_router, "prefix", "") or ""))
             elif getattr(r, "path", None) is not None:
                 yield prefix + r.path if not r.path.startswith(prefix) else r.path
-    paths = sorted(set(walk(app.routes)))
+    paths = set(walk(app.routes))
     assert "/admin/login" in paths and "/health/ready" in paths
     provider_routes = [p for p in paths if p.startswith("/v1/") and "chat" in p]
     assert provider_routes == ["/v1/chat/completions"]
-    assert not any(p.startswith(("/agents", "/events", "/usage", "/digital-twin", "/dashboard")) for p in paths)
+    # The console's pages (/dashboard, /digital-twin, ...) are HTML routes with exact paths, not the legacy API.
+    from app.console import CONSOLE_ROUTES
+    pages = {f"/{n}" for n in CONSOLE_ROUTES}
+    assert not any(p.startswith(("/agents", "/events", "/usage", "/digital-twin", "/dashboard")) for p in paths - pages)
 
 
 @pytest.mark.parametrize("env,needle", [
