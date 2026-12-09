@@ -37,10 +37,12 @@ def create_app() -> FastAPI:
 
     from app.gateway.router import router as gateway_router
     from app.gateway.admin import router as gateway_admin_router
+    from app.gateway.console_api import router as console_api_router
     from app.gateway.health import router as health_router
     from app.gateway.metrics import router as metrics_router
     app.include_router(gateway_router)
     app.include_router(gateway_admin_router)
+    app.include_router(console_api_router)
     app.include_router(health_router)
     app.include_router(metrics_router)
 

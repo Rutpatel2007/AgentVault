@@ -132,9 +132,9 @@ Parameters: `project_id` (path), `status` (query), `limit` (query)
 
 ### `GET /admin/projects/{project_id}/audit`
 
-Audit Log
+The project's audit events, newest first. action ending in '.' matches a prefix ('budget.'); page back with before_seq = the last event's seq.
 
-Parameters: `project_id` (path), `limit` (query)
+Parameters: `project_id` (path), `limit` (query), `action` (query), `actor` (query), `since` (query), `until` (query), `before_seq` (query)
 
 ### `PUT /admin/projects/{project_id}/budgets`
 
@@ -164,6 +164,12 @@ Parameters: `project_id` (path)
 
 Body: `name`: string
 
+### `GET /admin/projects/{project_id}/keys`
+
+The project's API keys, newest first. The plaintext key is shown only once, at creation; its hash is never returned. last_used_at is written at most once a minute.
+
+Parameters: `project_id` (path)
+
 ### `GET /admin/projects/{project_id}/prediction-accuracy`
 
 Prediction Accuracy
@@ -189,6 +195,14 @@ Resolves a run the Digital Twin held (no admissible plan). approve_plan: the nam
 Parameters: `project_id` (path), `run_id` (path)
 
 Body: `decision`: string (required); `plan_name`: string; `note`: string
+
+### `POST /admin/projects/{project_id}/twin/preview`
+
+What POST /v1/dow/runs would predict and select for this task in this project right now, without registering a run, creating a budget or reserving anything. The same twin, calibration and gateway policy check are used. All figures are SIMULATED estimates of LLM cost through the gateway (tool costs are not observed).
+
+Parameters: `project_id` (path)
+
+Body: `task`: object (required); `plan_name`: string; `margin`: number
 
 ### `GET /admin/projects/{project_id}/twin/{run_id}`
 
@@ -226,9 +240,9 @@ Parameters: `approval_id` (path)
 
 ### `GET /admin/monitor`
 
-The most recent requests (all projects, or one), newest first, straight from the request log.
+The most recent requests (all projects, or one), newest first, straight from the request log. Filters: agent_id, run_id, model (requested or forwarded), decision, status. since: requests created or completed after it (incremental polling picks up settlements); before: created before it (paging back). Each row carries `action`, its stage on the intervention ladder, derived from its stored decision and reasons.
 
-Parameters: `project_id` (query), `limit` (query)
+Parameters: `project_id` (query), `limit` (query), `since` (query), `before` (query), `agent_id` (query), `run_id` (query), `model` (query), `decision` (query), `status` (query)
 
 ### `POST /admin/reconcile`
 
@@ -288,6 +302,7 @@ Ready
 
 ## Other
 
+- `GET /admin/audit`
 - `GET /admin/audit/verify`
 - `GET /admin/held-runs`
 - `POST /admin/mfa/enable`
@@ -298,3 +313,4 @@ Ready
 - `DELETE /admin/notifications/channels/{channel_id}`
 - `PATCH /admin/notifications/channels/{channel_id}`
 - `POST /admin/notifications/channels/{channel_id}/test`
+- `GET /admin/spend`

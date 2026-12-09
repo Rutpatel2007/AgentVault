@@ -5,6 +5,16 @@ All notable changes to Denial of Wallet. Versions follow semantic versioning; th
 
 ## Unreleased
 
+### Console API (frontend groundwork)
+- Read-only admin endpoints for the AgentVault console, from the Phase 0 audit
+  ([FRONTEND_BACKEND_MAPPING.md](FRONTEND_BACKEND_MAPPING.md)): `GET /admin/projects/{id}/keys` (key metadata, never
+  the hash), `GET /admin/spend` (volume, ladder actions, reserved and settled money per time bucket, from the request
+  log), `GET /admin/audit` (admin; whole log with filters and paging), and `POST /admin/projects/{id}/twin/preview`
+  (the Digital Twin's plans for a task; stores nothing).
+- `GET /admin/monitor` takes `since`, `before`, `agent_id`, `run_id`, `model`, `decision` and `status`, returns
+  `server_time`, and gives each row its ladder `action`. `GET /admin/projects/{id}/audit` takes `action`, `actor`,
+  `since`, `until` and `before_seq`.
+
 ### Live validation (Phase 1)
 - Validated against the real Gemini API on `gemini-3.5-flash-lite` (2026-12-08): all seven safe checks, the stress
   check, and every charge re-computed exactly from the provider's usage. See [docs/gemini.md](docs/gemini.md).

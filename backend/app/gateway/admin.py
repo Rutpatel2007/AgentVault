@@ -7,7 +7,7 @@ DOW_ADMIN_TOKEN, if set, is a shared bootstrap / break-glass admin recorded as "
 a person. Every change is audited with the verified identity (name, role, operator id, auth method);
 refusals for insufficient role are audited as auth.denied."""
 import secrets
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional
 
 import anyio
@@ -60,7 +60,7 @@ async def _deny(who: Actor, action: str, target: Optional[str] = None):
 # Path parameters that name an object owned by one project, and the table that says which.
 _OWNED_BY = {"key_id": "api_keys", "approval_id": "approvals", "request_id": "requests"}
 # Routes a project-scoped operator may call without a project in the path; each filters its own results.
-_SCOPED_LISTS = {("GET", "/admin/projects")}
+_SCOPED_LISTS = {("GET", "/admin/projects"), ("GET", "/admin/spend")}
 
 
 def _owning_project(request: Request) -> Optional[str]:
@@ -350,9 +350,16 @@ async def reject(approval_id: str, request: Request, body: Optional[DecisionIn] 
 
 
 @router.get("/projects/{project_id}/audit")
-async def audit_log(project_id: str, limit: int = 100, who: Actor = Depends(require_role("viewer"))):
-    rows = await anyio.to_thread.run_sync(lambda: ledger.list_audit(project_id, min(limit, 1000)))
-    return {"events": rows}
+async def audit_log(project_id: str, limit: int = 100, action: Optional[str] = None, actor: Optional[str] = None,
+                    since: Optional[datetime] = None, until: Optional[datetime] = None,
+                    before_seq: Optional[int] = None, who: Actor = Depends(require_role("viewer"))):
+    """The project's audit events, newest first. action ending in '.' matches a prefix ('budget.'); page back
+    with before_seq = the last event's seq."""
+    from app.gateway.console_api import _utc, audit_query
+    n = max(1, min(limit, 1000))
+    rows = await anyio.to_thread.run_sync(lambda: audit_query(
+        project_id, False, action, actor, _utc(since), _utc(until), before_seq, n))
+    return {"events": rows, "next_before_seq": rows[-1]["seq"] if len(rows) >= n else None}
 
 
 @router.get("/audit/verify")
@@ -722,18 +729,25 @@ async def list_projects(limit: int = 200, who: Actor = Depends(require_role("vie
 
 
 @router.get("/monitor")
-async def monitor(project_id: Optional[str] = None, limit: int = 50, who: Actor = Depends(require_role("viewer"))):
-    """The most recent requests (all projects, or one), newest first, straight from the request log."""
+async def monitor(project_id: Optional[str] = None, limit: int = 50, since: Optional[datetime] = None,
+                  before: Optional[datetime] = None, agent_id: Optional[str] = None, run_id: Optional[str] = None,
+                  model: Optional[str] = None, decision: Optional[Literal["ALLOW", "HOLD", "BLOCK"]] = None,
+                  status: Optional[str] = None, who: Actor = Depends(require_role("viewer"))):
+    """The most recent requests (all projects, or one), newest first, straight from the request log.
+    Filters: agent_id, run_id, model (requested or forwarded), decision, status. since: requests created or
+    completed after it (incremental polling picks up settlements); before: created before it (paging back).
+    Each row carries `action`, its stage on the intervention ladder, derived from its stored decision and reasons."""
+    from app.gateway.console_api import _utc, enforcement_action, monitor_query
+
     def _do():
-        from sqlalchemy import select
-        from app.gateway.db import requests
-        q = select(requests)
-        if project_id:
-            q = q.where(requests.c.project_id == project_id)
+        q = monitor_query(project_id, _utc(since), _utc(before), agent_id, run_id, model, decision, status,
+                          max(1, min(limit, 500)))
         with ledger.engine.connect() as conn:
-            rows = conn.execute(q.order_by(requests.c.created_at.desc()).limit(min(limit, 500))).mappings().all()
-        return [evidence.evidence_record(dict(r)) | {"overhead_ms": r["overhead_ms"]} for r in rows]
-    return {"requests": await anyio.to_thread.run_sync(_do)}
+            rows = conn.execute(q).mappings().all()
+        return [evidence.evidence_record(dict(r)) | {"overhead_ms": r["overhead_ms"],
+                                                     "action": enforcement_action(r["decision"], r["reasons"])}
+                for r in rows]
+    return {"requests": await anyio.to_thread.run_sync(_do), "server_time": datetime.now(timezone.utc)}
 
 
 @router.get("/held-runs")
