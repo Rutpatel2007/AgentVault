@@ -76,7 +76,7 @@ export interface RequestOptions {
   /** Use this token instead of the stored session (checking a token before storing it). */
   token?: string;
   /** Parse the body as a Blob (evidence package downloads). */
-  responseType?: "json" | "blob";
+  responseType?: "json" | "blob" | "download";
 }
 
 export function buildUrl(path: string, query?: RequestOptions["query"]): string {
@@ -121,6 +121,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     throw err;
   }
   if (responseType === "blob") return (await res.blob()) as T;
+  if (responseType === "download") return { blob: await res.blob(), headers: res.headers } as T;
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
@@ -130,5 +131,8 @@ export const api = {
   post: <T>(path: string, body?: unknown, opts?: Omit<RequestOptions, "method" | "body">) => request<T>(path, { ...opts, method: "POST", body }),
   put: <T>(path: string, body?: unknown, opts?: Omit<RequestOptions, "method" | "body">) => request<T>(path, { ...opts, method: "PUT", body }),
   patch: <T>(path: string, body?: unknown, opts?: Omit<RequestOptions, "method" | "body">) => request<T>(path, { ...opts, method: "PATCH", body }),
+  /** A file download: the body as a Blob plus the response headers (evidence packages carry their manifest hash). */
+  download: (path: string, opts?: Omit<RequestOptions, "method" | "body" | "responseType">) =>
+    request<{ blob: Blob; headers: Headers }>(path, { timeoutMs: 120_000, ...opts, method: "GET", responseType: "download" }),
   delete: <T>(path: string, opts?: Omit<RequestOptions, "method" | "body">) => request<T>(path, { ...opts, method: "DELETE" }),
 };

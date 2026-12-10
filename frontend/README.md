@@ -25,8 +25,28 @@ stage and copies only `dist/` into the Python image.
 Browser smoke test against a real, throwaway development gateway (needs Playwright):
 
 ```bash
-npx vite build && ./e2e/seed-dev-gateway.sh && node e2e/console-smoke.cjs
+npx vite build && ./e2e/seed-dev-gateway.sh && node e2e/console-smoke.cjs     # sign-in, sessions, 2FA, roles
+MINUTES=8 ./e2e/demo-gateway.sh && node e2e/console-pages.cjs                  # every page, with real traffic
 ```
+
+`demo-gateway.sh` starts the free mock upstream (`backend/tools/mock_upstream.py`) and points the throwaway gateway at it
+with `DOW_EXECUTION_MODE=mock`, then sends traffic through the gateway's real `/v1/chat/completions` endpoint with
+project keys. Every request is labelled `MOCK_PROVIDER`; no real provider is called.
+
+## Pages
+
+| Route | What it shows | Main endpoints |
+|---|---|---|
+| `/dashboard` | KPIs, spend and outcome charts, budget utilisation, ladder actions, recent requests, attention | `GET /admin/spend`, `/usage`, `/monitor`, `/approvals`, `/held-runs` |
+| `/monitor` | Request feed (polling), filters, request evidence and trace | `GET /admin/monitor`, `GET /admin/requests/{id}` |
+| `/projects` | Projects, keys, policy, reconciliation (`?project=<id>` for detail) | `GET/POST/PATCH /admin/projects`, `/keys`, `/reconciliation` |
+| `/agents` | Agent budgets, spend, recent requests, kill switch | `/usage`, `/spend?agent_id=`, `PUT /budgets` |
+| `/budgets` | Budget hierarchy, run trees, the enforcement ladder and policy | `/usage`, `PUT /budgets`, `PATCH /projects/{id}`, `/runs/{run}` |
+| `/digital-twin` | Plan preview (SIMULATED), accuracy, per-run comparison | `POST /twin/preview`, `/prediction-accuracy`, `/twin/{run}` |
+| `/security-lab` | Scenario catalogue, runs, protected vs unprotected | `/admin/lab/*` |
+| `/audit` | Audit log, chain verification, evidence export and verification | `/admin/audit`, `/audit/verify`, `/evidence` |
+| `/alerts` | Approvals, held runs, refusals, notification channels, deliveries | `/approvals`, `/held-runs`, `/runs/{run}/resolve`, `/notifications/*` |
+| `/settings` | Profile, two-factor, sign out, operators (admin) | `/admin/me`, `/mfa/*`, `/operators` |
 
 ## Rules this code follows
 
@@ -37,3 +57,7 @@ npx vite build && ./e2e/seed-dev-gateway.sh && node e2e/console-smoke.cjs
   fonts and images from its own origin only.
 - Polling, never a pretend live socket: the admin API has no WebSocket or SSE. Polling pauses while the tab is hidden.
 - A capability the backend does not offer is shown as "Not available in this backend version", never simulated.
+- Every number says where it comes from: predictions carry SIMULATED, requests carry their execution mode
+  (MOCK_PROVIDER, LIVE_PROVIDER, UNVERIFIED), and a check shows green only when the gateway answered ok.
+- Destructive or money-moving actions (kill, revoke, suspend, policy changes, live lab runs, approvals) need an explicit
+  confirmation; the server still decides, the console only hides what a role cannot do.
