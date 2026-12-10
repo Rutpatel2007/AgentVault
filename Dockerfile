@@ -1,6 +1,17 @@
-# Denial of Wallet: gateway, admin API and Security Lab in one image.
+# Denial of Wallet: gateway, admin API, Security Lab and the AgentVault console in one image.
 #   docker build -t denial-of-wallet:1.0.0-rc1 .
 # Runs as a non-root user; no secrets are baked in (configure with environment variables or *_FILE secrets).
+# Stage 1: build the AgentVault console (static files only; Node is not in the runtime image).
+FROM node:22-slim AS console
+WORKDIR /console
+COPY frontend/package.json frontend/package-lock.json ./
+RUN --mount=type=secret,id=ca,required=false \
+    if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
+    npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npx tsc -b && npx vite build
+
+# Stage 2: the gateway.
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
@@ -17,6 +28,7 @@ RUN --mount=type=secret,id=ca,required=false \
 COPY 1st_trial 1st_trial
 COPY backend backend
 COPY sdk sdk
+COPY --from=console /console/dist frontend/dist
 
 WORKDIR /srv/dow/backend
 RUN useradd --system --uid 10001 --home-dir /srv/dow dow && chown -R dow /srv/dow

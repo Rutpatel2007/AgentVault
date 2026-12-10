@@ -1,5 +1,6 @@
 """Denial of Wallet application: the OpenAI-compatible gateway (/v1), the admin API (/admin), the Security Lab
-(/lab) and health endpoints, in one process.
+(/lab), the AgentVault console (/dashboard and the other console routes, see app/console.py) and health endpoints,
+in one process.
 
 The legacy hackathon dashboard API (/agents, /events, /usage, /digital-twin, /dashboard and the 1st_trial pages)
 is NOT mounted unless DOW_ENABLE_LEGACY_API=1 (refused in production): it is unauthenticated, and one of its
@@ -37,10 +38,12 @@ def create_app() -> FastAPI:
 
     from app.gateway.router import router as gateway_router
     from app.gateway.admin import router as gateway_admin_router
+    from app.gateway.console_api import router as console_api_router
     from app.gateway.health import router as health_router
     from app.gateway.metrics import router as metrics_router
     app.include_router(gateway_router)
     app.include_router(gateway_admin_router)
+    app.include_router(console_api_router)
     app.include_router(health_router)
     app.include_router(metrics_router)
 
@@ -53,9 +56,11 @@ def create_app() -> FastAPI:
     if s.enable_legacy_api:
         _mount_legacy(app)
     else:
-        @app.get("/", include_in_schema=False)
-        def root():
-            return RedirectResponse("/lab", status_code=307)
+        from app import console
+        if not console.mount(app):  # the AgentVault console, when it has been built (frontend/dist)
+            @app.get("/", include_in_schema=False)
+            def root():
+                return RedirectResponse("/lab", status_code=307)
 
     return app
 

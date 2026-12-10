@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+/* AgentVault design tokens. Dark first; one accent; status colours only for status. */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #090b10;
+  --color-sidebar: #0d1017;
+  --color-card: #121722;
+  --color-card-2: #171e2b;
+  --color-elevated: #1c2433;
+  --color-line: #252d3a;
+  --color-line-strong: #323c4d;
+  --color-fg: #f3f5f8;
+  --color-muted: #929baa;
+  --color-subtle: #6b7484;
+  --color-accent: #7c8cff;
+  --color-accent-fg: #0b0e1a;
+  --color-success: #24c78a;
+  --color-warning: #f3b64b;
+  --color-danger: #f05d6c;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-canvas text-fg font-sans antialiased;
+    font-feature-settings: "cv11", "ss01";
+    font-size: 14px;
+  }
+  * {
+    border-color: var(--color-line);
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
