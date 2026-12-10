@@ -186,8 +186,8 @@ function PlanCard({ plan: p }: { plan: PlanView }) {
   return (
     <Card className={cn("flex flex-col", p.selected && "border-accent/60 ring-1 ring-accent/30")}>
       <div className="border-b border-line px-4 py-3">
-        <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-[13px] font-semibold text-fg">{p.plan_name}</p>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <p className="min-w-0 text-[13px] font-semibold text-fg">{p.plan_name}</p>
           {p.selected ? (
             <Badge tone="accent" className="shrink-0 [&_svg]:size-3">
               <Star /> {p.twin_policy?.admissible === false ? "Selected (advisory)" : "Selected"}
