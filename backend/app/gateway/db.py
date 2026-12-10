@@ -3,6 +3,7 @@ migrations. Works on Postgres (production, Supabase included) and SQLite (local 
 
 Money is stored as integer micro-USD (1 USD = 1_000_000) so arithmetic is exact and the
 same on every database."""
+import os
 from pathlib import Path
 from typing import Optional
 
@@ -197,7 +198,55 @@ audit_events = Table(
     Column("actor_id", String(40), nullable=True),  # operator id (null for the bootstrap token / CLI)
     Column("actor_role", String(20), nullable=True),  # viewer | operator | admin
     Column("auth_method", String(20), nullable=True),  # session | bootstrap_token | local_cli
+    # Migration 0012: hash chain (app.gateway.audit_chain). Null on events written before it.
+    Column("seq", BigInteger, nullable=True, unique=True),
+    Column("prev_hash", String(64), nullable=True),
+    Column("hash", String(64), nullable=True),
     Index("ix_dow_audit_project_created", "project_id", "created_at"),
+)
+
+# One row (id=1): the last chained audit event's seq and hash. Writers update it first, which serializes them.
+audit_head = Table(
+    "dow_audit_head", metadata,
+    Column("id", Integer, primary_key=True),
+    Column("seq", BigInteger, nullable=False),
+    Column("hash", String(64), nullable=False),
+)
+
+# Where notifications go (docs/notifications.md). project_id null: every project. url is a secret (Slack webhook
+# URLs are credentials); secret signs webhook bodies.
+notification_channels = Table(
+    "dow_notification_channels", metadata,
+    Column("id", String(40), primary_key=True),
+    Column("name", String(200), nullable=False),
+    Column("kind", String(20), nullable=False),  # webhook | slack
+    Column("url", Text, nullable=False),
+    Column("secret", String(100), nullable=True),
+    Column("project_id", String(40), ForeignKey("dow_projects.id"), nullable=True),
+    Column("events", JSON, nullable=False),
+    Column("enabled", Boolean, nullable=False),
+    Column("created_by", String(200), nullable=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+# Outbox: one row per (channel, event); a dispatcher loop on every replica claims and delivers them.
+notifications = Table(
+    "dow_notifications", metadata,
+    Column("id", String(40), primary_key=True),
+    Column("channel_id", String(40), nullable=False, index=True),
+    Column("project_id", String(40), nullable=True),
+    Column("event", String(40), nullable=False),
+    Column("dedupe_key", String(40), nullable=False, unique=True),
+    Column("payload", JSON, nullable=False),
+    Column("status", String(20), nullable=False),  # pending | sending | delivered | failed
+    Column("attempts", Integer, nullable=False),
+    Column("next_attempt_at", DateTime(timezone=True), nullable=False),
+    Column("claim", String(32), nullable=True),
+    Column("claimed_at", DateTime(timezone=True), nullable=True),
+    Column("last_error", String(100), nullable=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("delivered_at", DateTime(timezone=True), nullable=True),
+    Index("ix_dow_notifications_due", "status", "next_attempt_at"),
 )
 
 operators = Table(
@@ -214,6 +263,12 @@ operators = Table(
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("updated_at", DateTime(timezone=True), nullable=True),
     Column("last_login_at", DateTime(timezone=True), nullable=True),
+    # Migration 0013: TOTP second factor (app.gateway.operators)
+    Column("totp_secret", String(64), nullable=True),
+    Column("totp_enabled", Boolean, nullable=False, server_default=false()),
+    Column("totp_last_step", BigInteger, nullable=True),  # last accepted time step: codes cannot be replayed
+    # Migration 0014: projects this operator may see and act on (JSON list); null = every project
+    Column("project_ids", JSON, nullable=True),
 )
 
 operator_sessions = Table(
@@ -276,7 +331,21 @@ def make_engine(url: str) -> Engine:
             cur.close()
 
         return eng
-    return create_engine(url, pool_pre_ping=True, pool_size=10, max_overflow=20)
+    # Each replica opens at most pool_size + max_overflow connections. Size Postgres max_connections for
+    # replicas x that + the reconciler, migrate and backup jobs; when the pool is busy a request waits up to
+    # pool_timeout for a connection, and only then fails closed (503), instead of exhausting the server.
+    return create_engine(url, pool_pre_ping=True, pool_size=_pool_int("DOW_DB_POOL_SIZE", 10),
+                         max_overflow=_pool_int("DOW_DB_MAX_OVERFLOW", 5),
+                         pool_timeout=_pool_int("DOW_DB_POOL_TIMEOUT_S", 10))
+
+
+def _pool_int(name: str, default: int) -> int:
+    """Validated at startup by config (check-config); a bad value here falls back to the default."""
+    try:
+        v = int(os.getenv(name) or default)
+    except ValueError:
+        return default
+    return v if v >= 0 else default
 
 
 def get_engine() -> Engine:

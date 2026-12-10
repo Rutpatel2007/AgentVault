@@ -1,0 +1,32 @@
+# Public HTTPS in front of the gateway, with automatic certificates (Caddy + Let's Encrypt).
+#
+#   In .env: DOW_DOMAIN=dow.example.com  ACME_EMAIL=ops@example.com  DOW_ALLOWED_ORIGINS=https://dow.example.com
+#   docker compose -f docker-compose.yml -f deploy/https/docker-compose.https.yml up -d --build
+#   docker compose -f docker-compose.yml -f deploy/https/docker-compose.https.yml up -d --scale gateway=3
+#
+# The gateway is no longer published on the host at all: only Caddy (80/443) is. See docs/production.md.
+services:
+  gateway:
+    ports: !reset []
+    environment:
+      DOW_TRUST_PROXY_HEADERS: "1"
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      DOW_DOMAIN: ${DOW_DOMAIN:?set DOW_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/https/Caddyfile:/etc/caddy/Caddyfile:ro
+      - dow-caddy-data:/data
+      - dow-caddy-config:/config
+    depends_on: [gateway]
+
+volumes:
+  dow-caddy-data:
+  dow-caddy-config:

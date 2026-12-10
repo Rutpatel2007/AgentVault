@@ -1,0 +1,96 @@
+{
+  "started": "2026-12-08T18:35:08.704398+00:00",
+  "replicas": 4,
+  "checks": {
+    "race_spend_within_limit": true,
+    "race_nothing_left_reserved": true,
+    "race_ledger_reconciles": true,
+    "race_refused_never_forwarded": true,
+    "race_some_refused": true,
+    "race_no_transport_errors": true,
+    "overhead_all_ok": true,
+    "sequential_all_ok": true,
+    "metrics_count_every_decision": true,
+    "metrics_unauthenticated_refused": true
+  },
+  "race": {
+    "requests": 200,
+    "reserve_per_request_usd": 8.2e-05,
+    "limit_usd": 0.002091,
+    "fits_worst_case": 25,
+    "allowed": 25,
+    "refused": 175,
+    "refusal_codes": [
+      "budget_exceeded"
+    ],
+    "transport_errors": 0,
+    "spent_usd": 0.002025,
+    "reserved_usd_after": 0.0,
+    "reconciliation_consistent": true,
+    "allowed_per_replica": {
+      "0": 2,
+      "1": 6,
+      "2": 11,
+      "3": 6
+    },
+    "refused_sampled_for_forwarding": 50,
+    "refused_that_reached_provider": 0
+  },
+  "sequential": {
+    "requests": 200,
+    "ok": 200,
+    "elapsed_s": 15.93,
+    "overhead_ms": {
+      "n": 200,
+      "p50": 37.0,
+      "p95": 66.0,
+      "p99": 104.0,
+      "max": 110.0,
+      "mean": 40.62
+    },
+    "end_to_end_ms": {
+      "n": 200,
+      "p50": 74.64,
+      "p95": 125.56,
+      "p99": 156.12,
+      "max": 169.55,
+      "mean": 79.45
+    }
+  },
+  "overhead": {
+    "requests": 2000,
+    "concurrency": 32,
+    "ok": 2000,
+    "errors": 0,
+    "elapsed_s": 26.94,
+    "throughput_rps": 74.2,
+    "overhead_ms": {
+      "n": 2000,
+      "p50": 123.0,
+      "p95": 439.0,
+      "p99": 594.0,
+      "max": 1063.0,
+      "mean": 161.7
+    },
+    "end_to_end_ms": {
+      "n": 2000,
+      "p50": 372.48,
+      "p95": 798.78,
+      "p99": 1044.98,
+      "max": 1707.45,
+      "mean": 418.95
+    }
+  },
+  "metrics": {
+    "replicas_scraped": 4,
+    "decisions_counted": 2451.0,
+    "requests_sent": 2451,
+    "per_replica_decisions": [
+      764.0,
+      563.0,
+      562.0,
+      562.0
+    ]
+  },
+  "ok": true
+}

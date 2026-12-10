@@ -27,7 +27,7 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from app.gateway import metering
+from app.gateway import metering, metrics, notify
 from app.gateway.config import get_settings
 from app.gateway.firewall import (
     CANNOT_DISABLE_THINKING, SCOPE_ID_RE, Authorization, RequestScope, _thinks_by_default, authorize, event,
@@ -308,8 +308,16 @@ async def _settle(a: Authorization, *, status: str, input_tokens: int, output_to
                 logger.warning("Request %s cost %d micro-USD above its reservation", a.request_id, overage)
 
             await anyio.to_thread.run_sync(_do)
+            metrics.inc("dow_settlements_total", status=status, basis=usage_source)
+            metrics.inc("dow_charged_micro_usd_total", actual)
+            if overage:
+                metrics.inc("dow_overage_micro_usd_total", overage)
+                project = await anyio.to_thread.run_sync(ledger.get_project, a.project_id)
+                if project:
+                    await anyio.to_thread.run_sync(notify.on_overage, a, project, overage)
             return actual
         except Exception:  # never raise from accounting into the response path; the reconciler is the backstop
+            metrics.inc("dow_settlement_failures_total")
             logger.exception("Failed to settle request %s (reservation %s stays held until it expires)",
                              a.request_id, a.reservation_id)
             return None
@@ -321,6 +329,7 @@ async def _authenticate(request: Request):
         auth: Optional[AuthContext] = await anyio.to_thread.run_sync(ledger.authenticate, _bearer(request))
     except Exception:
         logger.exception("Authentication failed: ledger unavailable (fail closed)")
+        metrics.inc("dow_firewall_unavailable_total")
         return None, openai_error(503, "Economic firewall unavailable; request blocked (fail closed)",
                                   "firewall_unavailable", "server_error")
     if not auth:
@@ -411,6 +420,7 @@ async def register_run(request: Request):
         return openai_error(400, str(exc), "invalid_request", "invalid_request_error")
     if sel["held"]:
         reason = sel["selection"]["held_reason"]
+        await anyio.to_thread.run_sync(notify.on_run_held, auth.project, run_id, reason)
         return openai_error(409, reason, "no_admissible_plan", dow={
             "action": "HOLD", "run_id": run_id, "status": "held", "trigger": "twin_policy",
             "rejected_alternatives": sel["selection"]["rejected_alternatives"],
@@ -545,6 +555,13 @@ async def list_models(request: Request):
     return {"object": "list", "data": [{"id": m, "object": "model", "owned_by": "dow"} for m in allowed if m in priced]}
 
 
+def _outcome(status: int) -> str:
+    """A bounded label for a provider HTTP status: the statuses operators alert on by name, else the class."""
+    if status < 400:
+        return "ok"
+    return f"http_{status}" if status in (400, 401, 403, 404, 429, 500, 502, 503, 504) else f"http_{status // 100}xx"
+
+
 @router.post("/v1/chat/completions")
 async def chat_completions(request: Request):
     t0 = time.perf_counter()
@@ -585,14 +602,20 @@ async def chat_completions(request: Request):
             authorize, ledger, auth, body, scope, stream, trace=trace, execution_mode=upstream.mode))
     except Exception:
         logger.exception("Authorization failed; blocking request (fail closed)")
+        metrics.inc("dow_firewall_unavailable_total")
         return openai_error(503, "Economic firewall unavailable; request blocked (fail closed)",
                             "firewall_unavailable", "server_error")
+    metrics.inc("dow_decisions_total", action=a.action, code=(a.error_code or "blocked") if not a.allowed else "ok")
+    if not a.allowed or any(d.get("code") == "budget_warning" for d in a.details):
+        await anyio.to_thread.run_sync(notify.on_decision, a, auth.project)
     if not a.allowed:
         return openai_error(a.http_status, "; ".join(a.reasons), a.error_code or "blocked",
                             headers=_dow_headers(a), dow=_dow_error_detail(a))
 
     fwd = _forward_body(body, a, stream)
-    overhead_ms = int((time.perf_counter() - t0) * 1000)
+    overhead_s = time.perf_counter() - t0
+    metrics.observe("dow_gateway_overhead_seconds", overhead_s)
+    overhead_ms = int(overhead_s * 1000)
     await anyio.to_thread.run_sync(lambda: ledger.update_request(a.request_id, overhead_ms=overhead_ms))
     headers = _dow_headers(a)
     headers["X-DoW-Overhead-Ms"] = str(overhead_ms)
@@ -607,6 +630,7 @@ async def chat_completions(request: Request):
     except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
         # Never reached the provider: nothing can have been billed.
         a.trace.append(event("PROVIDER_ERROR", phase="connect", error=exc.__class__.__name__))
+        metrics.inc("dow_upstream_outcomes_total", outcome="connect_error")
         await _settle(a, status="upstream_error", input_tokens=0, output_tokens=0, usage_source="none",
                       upstream_status=None, release=True)
         return openai_error(502, f"Upstream unreachable: {exc.__class__.__name__}", "upstream_unreachable",
@@ -614,6 +638,7 @@ async def chat_completions(request: Request):
     except httpx.HTTPError as exc:
         # Reached the provider but the outcome is unknown: assume the worst case was billed.
         a.trace.append(event("PROVIDER_ERROR", phase="request", error=exc.__class__.__name__))
+        metrics.inc("dow_upstream_outcomes_total", outcome="request_error")
         await _settle(a, status="upstream_error", input_tokens=a.est_input_tokens,
                       output_tokens=a.authorized_output_tokens, usage_source="reserved",
                       upstream_status=None, floor_reserved=True,
@@ -622,6 +647,8 @@ async def chat_completions(request: Request):
                                              "it may have been billed"})
         return openai_error(502, f"Upstream failed: {exc.__class__.__name__}", "upstream_error", "server_error", headers)
 
+    metrics.observe("dow_provider_latency_seconds", time.perf_counter() - t_fwd, stream=str(stream).lower())
+    metrics.inc("dow_upstream_outcomes_total", outcome=_outcome(resp.status_code))
     if resp.status_code >= 400:
         raw = await resp.aread()
         await resp.aclose()

@@ -44,6 +44,10 @@ def identify(authorization: Optional[str] = Header(default=None)) -> Actor:
                             headers={"WWW-Authenticate": "Bearer"})
     if not token or not secrets.compare_digest(supplied, token):
         raise HTTPException(401, "Invalid credentials", headers={"WWW-Authenticate": "Bearer"})
+    if not get_settings().admin_token_after_setup and operators.enabled_admin_exists():
+        raise HTTPException(401, "The bootstrap admin token is disabled now that an admin operator exists; log in "
+                            "with POST /admin/login (DOW_ADMIN_TOKEN_AFTER_SETUP=1 keeps it as break-glass)",
+                            headers={"WWW-Authenticate": "Bearer"})
     return operators.bootstrap_actor()
 
 
@@ -53,10 +57,42 @@ async def _deny(who: Actor, action: str, target: Optional[str] = None):
     raise HTTPException(403, f"Role '{who.role}' may not {action}")
 
 
+# Path parameters that name an object owned by one project, and the table that says which.
+_OWNED_BY = {"key_id": "api_keys", "approval_id": "approvals", "request_id": "requests"}
+# Routes a project-scoped operator may call without a project in the path; each filters its own results.
+_SCOPED_LISTS = {("GET", "/admin/projects")}
+
+
+def _owning_project(request: Request) -> Optional[str]:
+    params = request.path_params
+    if params.get("project_id"):
+        return params["project_id"]
+    for name, table in _OWNED_BY.items():
+        if params.get(name):
+            from sqlalchemy import select
+            from app.gateway import db as gwdb
+            t = getattr(gwdb, table)
+            with ledger.engine.connect() as conn:
+                row = conn.execute(select(t.c.project_id).where(t.c.id == params[name])).first()
+            return row[0] if row else None
+    return None
+
+
 def require_role(role: str):
     async def dep(request: Request, who: Actor = Depends(identify)) -> Actor:
         if not who.can(role):
             await _deny(who, f"{request.method} {request.url.path}", None)
+        if who.project_ids is not None:
+            # A project-scoped operator acts only inside its projects; anything spanning projects is refused.
+            route = getattr(request.scope.get("route"), "path", request.url.path)
+            if (request.method, route) not in _SCOPED_LISTS:
+                pid = await anyio.to_thread.run_sync(_owning_project, request)
+                if not who.sees(pid):
+                    await anyio.to_thread.run_sync(lambda: ledger.audit(
+                        None, who, "auth.denied", pid, {"attempted": f"{request.method} {request.url.path}",
+                                                         "reason": "outside_project_scope"}))
+                    # 404, not 403: a scoped operator does not learn which other projects or objects exist
+                    raise HTTPException(404, "Not found")
         return who
     return dep
 
@@ -319,6 +355,12 @@ async def audit_log(project_id: str, limit: int = 100, who: Actor = Depends(requ
     return {"events": rows}
 
 
+@router.get("/audit/verify")
+async def audit_verify(who: Actor = Depends(require_role("admin"))):
+    """Re-computes the audit log's hash chain. ok=false names the first event that was changed or removed."""
+    return await anyio.to_thread.run_sync(ledger.verify_audit_chain)
+
+
 @router.get("/projects/{project_id}/reconciliation")
 async def reconciliation(project_id: str, who: Actor = Depends(require_role("viewer"))):
     if not await anyio.to_thread.run_sync(ledger.get_project, project_id):
@@ -496,6 +538,11 @@ async def reconcile(who: Actor = Depends(require_role("operator"))):
 class LoginIn(BaseModel):
     username: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=1, max_length=1024)
+    totp: Optional[str] = Field(default=None, max_length=16)
+
+
+class MfaCodeIn(BaseModel):
+    code: str = Field(min_length=6, max_length=16)
 
 
 class OperatorIn(BaseModel):
@@ -503,23 +550,27 @@ class OperatorIn(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
     role: Literal["viewer", "operator", "admin"]
     display_name: Optional[str] = Field(default=None, max_length=200)
+    project_ids: Optional[List[str]] = Field(default=None, max_length=1000)  # null: every project
 
 
 class OperatorPatch(BaseModel):
     role: Optional[Literal["viewer", "operator", "admin"]] = None
     disabled: Optional[bool] = None
     password: Optional[str] = Field(default=None, max_length=1024)
+    mfa_reset: bool = False
+    project_ids: Optional[List[str]] = Field(default=None, max_length=1000)  # send null to give every project
 
 
 def _operator_error(exc: OperatorError):
-    status = {"invalid_login": 401, "locked": 429, "not_found": 404, "exists": 409}.get(exc.code, 400)
+    status = {"unknown_project": 404, "invalid_login": 401, "mfa_required": 401, "locked": 429, "not_found": 404, "exists": 409,
+              "mfa_already_enabled": 409}.get(exc.code, 400)
     raise HTTPException(status, {"code": exc.code, "message": str(exc)})
 
 
 @router.post("/login")
 async def login(body: LoginIn):
     try:
-        token, info = await anyio.to_thread.run_sync(operators.login, body.username, body.password)
+        token, info = await anyio.to_thread.run_sync(operators.login, body.username, body.password, body.totp)
     except OperatorError as exc:
         _operator_error(exc)
     return {"token": token, **info, "note": "Send as 'Authorization: Bearer <token>'. It is not shown again."}
@@ -539,6 +590,24 @@ async def me(who: Actor = Depends(identify)):
     return who.view()
 
 
+@router.post("/mfa/setup")
+async def mfa_setup(who: Actor = Depends(identify)):
+    """Starts TOTP enrolment for the signed-in operator. The secret is shown once."""
+    try:
+        return await anyio.to_thread.run_sync(operators.mfa_setup, who)
+    except OperatorError as exc:
+        _operator_error(exc)
+
+
+@router.post("/mfa/enable")
+async def mfa_enable(body: MfaCodeIn, who: Actor = Depends(identify)):
+    """Confirms enrolment with a current code. From then on, login needs a code."""
+    try:
+        return await anyio.to_thread.run_sync(operators.mfa_enable, who, body.code)
+    except OperatorError as exc:
+        _operator_error(exc)
+
+
 @router.get("/operators")
 async def list_operators(who: Actor = Depends(require_role("admin"))):
     return {"operators": await anyio.to_thread.run_sync(operators.list_operators)}
@@ -548,7 +617,7 @@ async def list_operators(who: Actor = Depends(require_role("admin"))):
 async def create_operator(body: OperatorIn, who: Actor = Depends(require_role("admin"))):
     try:
         return await anyio.to_thread.run_sync(lambda: operators.create_operator(
-            body.username, body.password, body.role, who, body.display_name))
+            body.username, body.password, body.role, who, body.display_name, body.project_ids))
     except OperatorError as exc:
         _operator_error(exc)
 
@@ -557,9 +626,84 @@ async def create_operator(body: OperatorIn, who: Actor = Depends(require_role("a
 async def patch_operator(operator_id: str, body: OperatorPatch, who: Actor = Depends(require_role("admin"))):
     try:
         return await anyio.to_thread.run_sync(lambda: operators.update_operator(
-            operator_id, who, body.role, body.disabled, body.password))
+            operator_id, who, body.role, body.disabled, body.password, body.mfa_reset,
+            body.project_ids if "project_ids" in body.model_fields_set else ...))
     except OperatorError as exc:
         _operator_error(exc)
+
+
+# ------------------------------------------------------------------ notifications
+class ChannelIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    kind: Literal["webhook", "slack"]
+    url: str = Field(min_length=8, max_length=2000)
+    project_id: Optional[str] = None
+    events: Optional[List[str]] = None
+
+
+class ChannelPatch(BaseModel):
+    enabled: Optional[bool] = None
+    events: Optional[List[str]] = None
+
+
+@router.get("/notifications/channels")
+async def list_channels(who: Actor = Depends(require_role("admin"))):
+    from app.gateway import notify
+    rows = await anyio.to_thread.run_sync(notify.list_channels)
+    return {"channels": [notify.view(r) for r in rows], "events": list(notify.EVENTS)}
+
+
+@router.post("/notifications/channels")
+async def create_channel(body: ChannelIn, who: Actor = Depends(require_role("admin"))):
+    from app.gateway import notify
+    try:
+        out = await anyio.to_thread.run_sync(lambda: notify.create_channel(
+            body.name, body.kind, body.url, body.project_id, body.events, str(who)))
+    except notify.ChannelError as exc:
+        raise HTTPException(400, {"code": "invalid_channel", "message": str(exc)})
+    await anyio.to_thread.run_sync(lambda: ledger.audit(body.project_id, who, "notification_channel.created", out["id"],
+                                                        {"kind": body.kind, "host": out["destination_host"],
+                                                         "events": out["events"]}))
+    return out
+
+
+@router.patch("/notifications/channels/{channel_id}")
+async def patch_channel(channel_id: str, body: ChannelPatch, who: Actor = Depends(require_role("admin"))):
+    from app.gateway import notify
+    try:
+        out = await anyio.to_thread.run_sync(lambda: notify.update_channel(channel_id, body.enabled, body.events))
+    except KeyError:
+        raise HTTPException(404, "Channel not found")
+    except notify.ChannelError as exc:
+        raise HTTPException(400, {"code": "invalid_channel", "message": str(exc)})
+    await anyio.to_thread.run_sync(lambda: ledger.audit(out["project_id"], who, "notification_channel.updated",
+                                                        channel_id, body.model_dump(exclude_none=True)))
+    return out
+
+
+@router.delete("/notifications/channels/{channel_id}")
+async def delete_channel(channel_id: str, who: Actor = Depends(require_role("admin"))):
+    from app.gateway import notify
+    if not await anyio.to_thread.run_sync(notify.delete_channel, channel_id):
+        raise HTTPException(404, "Channel not found")
+    await anyio.to_thread.run_sync(lambda: ledger.audit(None, who, "notification_channel.deleted", channel_id, {}))
+    return {"deleted": channel_id}
+
+
+@router.post("/notifications/channels/{channel_id}/test")
+async def test_channel(channel_id: str, who: Actor = Depends(require_role("admin"))):
+    from app.gateway import notify
+    try:
+        return await anyio.to_thread.run_sync(notify.send_test, channel_id)
+    except KeyError:
+        raise HTTPException(404, "Channel not found")
+
+
+@router.get("/notifications")
+async def list_notifications(channel_id: Optional[str] = None, limit: int = 100,
+                             who: Actor = Depends(require_role("admin"))):
+    from app.gateway import notify
+    return {"notifications": await anyio.to_thread.run_sync(lambda: notify.recent(min(limit, 500), channel_id))}
 
 
 # ------------------------------------------------------------------ Live Security Lab support (Phase 4.7)
@@ -568,10 +712,11 @@ async def list_projects(limit: int = 200, who: Actor = Depends(require_role("vie
     def _do():
         from sqlalchemy import select
         from app.gateway.db import projects
+        q = select(projects.c.id, projects.c.name, projects.c.status, projects.c.provider_mode, projects.c.created_at)
+        if who.project_ids is not None:
+            q = q.where(projects.c.id.in_(list(who.project_ids)))
         with ledger.engine.connect() as conn:
-            rows = conn.execute(select(projects.c.id, projects.c.name, projects.c.status, projects.c.provider_mode,
-                                       projects.c.created_at).order_by(projects.c.created_at.desc())
-                                .limit(min(limit, 1000))).mappings().all()
+            rows = conn.execute(q.order_by(projects.c.created_at.desc()).limit(min(limit, 1000))).mappings().all()
         return [dict(r) for r in rows]
     return {"projects": await anyio.to_thread.run_sync(_do)}
 

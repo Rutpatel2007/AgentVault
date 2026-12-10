@@ -17,6 +17,7 @@ reaches the provider. Version 1.0.0-rc1.
 | [Budget policies](budget-policies.md) | Scopes, windows, request caps and reasoning reserves |
 | [Interventions](interventions.md) | ALLOW, WARN, THROTTLE, CLAMP, DOWNGRADE, HOLD, BLOCK and every response code |
 | [Approvals](approvals.md) | The HOLD workflow and operator decisions |
+| [Notifications](notifications.md) | Slack and signed webhooks for approvals, held runs, blocks, warnings, overages |
 | [Multi-agent runs](multi-agent.md) | Parent and child runs, fan-out caps and roll-up |
 | [Digital Twin](digital-twin.md) | Pre-run cost plans, fail-closed selection, held runs and accuracy |
 | [Ledger and settlement](ledger.md) | Reservations, settlement, failure behaviour, traces and evidence |
@@ -26,6 +27,9 @@ reaches the provider. Version 1.0.0-rc1.
 
 | Operating it | |
 |---|---|
+| [Evaluating it](enterprise.md) | For platform, security and finance teams: pilot plan, security questionnaire answers, what is missing |
+| [Production](production.md) | From an empty server to a live gateway: HTTPS, backups, monitoring, checklist |
+| [Operations](operations.md) | Metrics, alerts and their runbook, fail-closed behaviour, retries, prices, capacity |
 | [Deployment](deployment.md) | Production settings, backups, restore and migration rollback |
 | [Security](security.md) | Threat model, controls and what is not covered |
 | [Troubleshooting](troubleshooting.md) | Common errors and how to read them |
@@ -34,6 +38,7 @@ reaches the provider. Version 1.0.0-rc1.
 | [Capability audit](AUDIT.md) | What is implemented, tested and validated |
 | [Security review](security-review.md) | The release security review: checks, findings, remaining risk |
 | [Known limitations](known-limitations.md) | What this release does not do |
+| [Releasing](releasing.md) | Version tags, signed multi-architecture images, SDK packages |
 | [Release notes](release-notes-1.0.0-rc1.md) and [final report](reports/final-engineering-report.md) | 1.0.0-rc1 |
 
 Every number the product reports carries a provenance label: `LIVE_PROVIDER` (observed from a real provider),

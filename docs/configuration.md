@@ -43,6 +43,9 @@ Checks (errors in every environment unless marked):
 | `DOW_OPERATOR_SESSION_TTL_S` | `28800` | Operator session lifetime |
 | `DOW_LOGIN_RATE_PER_MIN` | `10` | Login attempts per client address per minute (plus the 5-failure account lockout) |
 | `DOW_ADMIN_TOKEN` | unset | Optional break-glass admin bearer token (32+ characters), audited as `bootstrap-admin` |
+| `DOW_ADMIN_TOKEN_AFTER_SETUP` | `0` in production, else `1` | Keep accepting `DOW_ADMIN_TOKEN` after an enabled admin operator exists |
+| `DOW_REQUIRE_MFA` | `1` in production, else `0` | Operators without a confirmed TOTP second factor can only enrol one |
+| `DOW_AUDIT_HMAC_KEY` (or `_FILE`) | unset | Key for the audit log hash chain; keep it out of the database's reach |
 | `GEMINI_API_KEY` | unset | The provider key. The only secret needed for live use |
 | `GEMINI_MODEL` | `gemini-2.5-flash-lite` | Default model of the live validation harness and examples |
 | `DOW_UPSTREAM_BASE_URL` | Gemini OpenAI-compatible endpoint | Any OpenAI-compatible API |
@@ -54,6 +57,13 @@ Checks (errors in every environment unless marked):
 | `DOW_RECONCILE_INTERVAL_S` | `60` | Reconciler period |
 | `DOW_MAX_BODY_BYTES` | `8000000` | Largest `/v1` request body (413 above it) |
 | `DOW_ADMIN_MAX_BODY_BYTES` | `1000000` | Largest admin request body |
+| `DOW_PUBLIC_URL` | unset | Public base URL, used for console links in [notifications](notifications.md) |
+| `DOW_NOTIFY_INTERVAL_S` / `DOW_NOTIFY_DEDUPE_S` | `5` / `900` | Notification dispatcher period and repeat-collapsing window |
+| `DOW_NOTIFY_ALLOW_PRIVATE_NETWORKS` | `0` | Allow notification channels on private, loopback or link-local addresses |
+| `DOW_METRICS_TOKEN` (or `_FILE`) | unset | Bearer token for `GET /metrics` (Prometheus); unset means `/metrics` is 404 |
+| `DOW_DB_POOL_SIZE` / `DOW_DB_MAX_OVERFLOW` | `10` / `5` | Postgres connections per replica (steady / burst) |
+| `DOW_DB_POOL_TIMEOUT_S` | `10` | How long a request waits for a free connection before failing closed (503) |
+| `POSTGRES_MAX_CONNECTIONS` | `200` | Compose only: Postgres `max_connections`; keep it above replicas x (pool + overflow) + 10 |
 | `DOW_GIT_COMMIT` | from `git rev-parse` | Commit recorded on every request (a build argument of the image) |
 | `DOW_LIVE_MAX_USD` | `0.05` | Spending ceiling of one live validation run |
 | `DOW_LAB_ALLOW_LIVE` | `0` | Lets an admin run the Lab's runaway demo against the real provider (max $0.05) |
@@ -70,6 +80,13 @@ re-check them, and override or add models with a `DOW_PRICING_FILE`, for example
 ```json
 {"llm_pricing": {"my-model": {"input_per_1m": 0.50, "output_per_1m": 3.00,
                               "long_context_threshold": 200000, "input_per_1m_long": 1.00, "output_per_1m_long": 4.50}}}
+```
+
+An announced price change can be entered ahead of time. From the `from` date (UTC) on, its rates replace the entry's:
+
+```json
+{"llm_pricing": {"gemini-3.6-flash": {"input_per_1m": 0.75, "output_per_1m": 3.75,
+                                      "price_changes": [{"from": "2027-01-01", "input_per_1m": 1.50, "output_per_1m": 7.50}]}}}
 ```
 
 Project policy (budgets, limits, interventions) is not environment configuration: it is stored per project and

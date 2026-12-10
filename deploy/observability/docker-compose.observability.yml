@@ -1,0 +1,41 @@
+# Optional monitoring stack: Prometheus (with the alert rules) and Grafana (with the overview dashboard).
+#
+#   echo "<long random token>" > deploy/observability/metrics_token    # same value as DOW_METRICS_TOKEN in .env
+#   docker compose -f docker-compose.yml -f deploy/observability/docker-compose.observability.yml up -d
+#
+# Grafana listens on 127.0.0.1:3000 (admin password from GRAFANA_ADMIN_PASSWORD). Route alerts by adding an
+# Alertmanager, or point an existing Prometheus at the gateway with prometheus.yml and alerts.yml.
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=30d"]
+    volumes:
+      - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - dow-prometheus:/prometheus
+    secrets: [dow_metrics_token]
+    ports: ["127.0.0.1:9090:9090"]
+    depends_on: [gateway]
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./deploy/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - dow-grafana:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [prometheus]
+
+secrets:
+  dow_metrics_token:
+    file: ./deploy/observability/metrics_token
+
+volumes:
+  dow-prometheus:
+  dow-grafana:

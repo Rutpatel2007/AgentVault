@@ -1,5 +1,9 @@
 # Deployment
 
+Reference for running the gateway in production. For a step-by-step setup on one server (HTTPS, backups,
+monitoring), start with [production](production.md); for alerts and day-to-day operation, see
+[operations](operations.md).
+
 ## Production checklist
 
 1. `cp deploy/env.production.example .env` and replace every `REPLACE_WITH_GENERATED_SECRET`
@@ -11,9 +15,12 @@
 3. `docker compose up -d --build` (or build the image with `--build-arg DOW_GIT_COMMIT=$(git rev-parse HEAD)` so every
    request records the exact commit).
 4. `docker compose exec gateway python -m app.gateway.cli check-config`, then `curl /health/ready`.
-5. Sign in at `/lab`, create named operator accounts (`POST /admin/operators`), and **remove
-   `DOW_BOOTSTRAP_ADMIN_PASSWORD`** from the environment. Leave `DOW_ADMIN_TOKEN` empty unless you need a break-glass
-   token.
+5. Sign in at `/lab`. In production the first sign-in asks you to set up an authenticator app (TOTP); every operator
+   does the same. Create named operator accounts (`POST /admin/operators`, optionally limited to `project_ids`), and
+   **remove `DOW_BOOTSTRAP_ADMIN_PASSWORD`** from the environment. Leave `DOW_ADMIN_TOKEN` empty unless you need a
+   break-glass token (it stops working once an admin exists unless `DOW_ADMIN_TOKEN_AFTER_SETUP=1`).
+   Set `DOW_AUDIT_HMAC_KEY_FILE` to a secret the database administrators cannot read, and check the audit chain with
+   `python -m app.gateway.cli audit-verify` (copy the printed head hash to your log archive).
 6. Create projects with explicit budgets (see [budget policies](budget-policies.md)) and verify prices against the
    provider's pricing page; override with `DOW_PRICING_FILE` if they differ.
 7. Run the [live validation harness](live-validation.md) once with your key before sending production traffic.
