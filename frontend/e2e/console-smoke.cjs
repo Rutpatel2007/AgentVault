@@ -126,7 +126,7 @@ function totp(secret) {
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
   await page.locator('aside nav').getByRole('link', { name: 'Settings' }).click();
   await page.getByText('Two-factor sign-in').first().waitFor();
-  const adminCard = await page.getByText('Operators and notifications').count();
+  const adminCard = await page.getByRole('button', { name: 'Add operator' }).count();
   const role = await page.getByText('Viewer').first().count();
   check('viewer sees no admin-only settings', adminCard === 0 && role > 0);
 

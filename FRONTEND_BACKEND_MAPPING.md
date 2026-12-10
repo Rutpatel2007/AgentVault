@@ -1,5 +1,10 @@
 # Frontend ↔ backend mapping (Phase 0 audit)
 
+> **Status (2026-12-10):** all ten console pages are built on the endpoints below (see `frontend/README.md` for the
+> page-to-endpoint table). G1 to G5 were added to the backend; G6 to G10 are still open and the console shows them as
+> "Not available in this backend version" (own session list, cross-project pages for project-scoped operators) or
+> works around them only with existing endpoints (project list money comes from one `/usage` call per project).
+
 Audited on 2026-12-09 against branch `claude/project-thread-7a47ln` (commit `471ec74`, PR 1). That branch is ahead of `main` (`14d4e2e`) by phases 1 to 4 of the enterprise roadmap, so it is the source of truth here.
 
 Every endpoint below was taken from the FastAPI app itself (`app.openapi()` on `backend/app/main.py`) and read in the code (`backend/app/gateway/admin.py`, `router.py`, `health.py`, `metrics.py`). Nothing here is assumed. Where the frontend needs something the backend does not have, it is listed under **Gaps** with the smallest addition that would close it. No backend code was changed in Phase 0.

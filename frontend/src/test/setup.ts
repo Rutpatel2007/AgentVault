@@ -4,5 +4,5 @@ import { cleanup } from "@testing-library/react";
 
 afterEach(() => {
   cleanup();
-  window.sessionStorage.clear();
+  if (typeof window !== "undefined") window.sessionStorage.clear();
 });
