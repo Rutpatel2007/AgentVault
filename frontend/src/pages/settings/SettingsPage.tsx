@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { NotAvailableState } from "@/components/feedback/states";
 import { formatDateTime } from "@/utils/format";
 import { MfaEnrolment } from "./MfaEnrolment";
+import { Operators } from "./Operators";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -99,21 +100,7 @@ export function SettingsPage() {
           </CardContent>
         </Card>
 
-        {can(me.role, "admin") ? (
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>Operators and notifications</CardTitle>
-                <CardDescription>Managing operators, Slack and webhook channels arrives with the Settings and Alerts pages (Phase 5).</CardDescription>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <p className="text-[13px] text-muted">
-                Until then, use the <a className="text-accent hover:underline" href="/lab">Security Lab</a> (Notifications tab) or the admin API.
-              </p>
-            </CardContent>
-          </Card>
-        ) : null}
+        {can(me.role, "admin") ? <Operators selfId={me.operator_id} /> : null}
       </PageBody>
     </>
   );

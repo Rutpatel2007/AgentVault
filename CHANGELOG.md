@@ -5,13 +5,29 @@ All notable changes to Denial of Wallet. Versions follow semantic versioning; th
 
 ## Unreleased
 
+### AgentVault console (Phases 2 to 6 of the frontend)
+- Every console page is now built on the real admin API (no sample data): Overview (settled spend, requests,
+  refusals and active agents with a previous-period comparison, spend and requests-by-outcome charts with table views,
+  budget utilisation, enforcement actions, recent requests, items needing attention), Live Monitor (incremental polling
+  with `since`, interval, pause, stale indicator, server-side filters, older pages, request drawer with the lifecycle
+  trace), Projects (create, suspend with typed confirmation, API keys shown once, revoke, policy, reconciliation),
+  Agents (budgets, spend chart, recent requests, kill switch), Budgets & Policies (hierarchy with run trees, limits,
+  kill switch, the seven-stage ladder and its policy form with a change review), Digital Twin (preview of the three
+  plans, marked SIMULATED; prediction accuracy; before/during/after per run), Security Lab (catalogue, mock runs,
+  protected versus unprotected results, live runs only for admins after confirming a test budget of at most $0.05),
+  Audit & Evidence (global and project audit with filters and paging, chain verification, evidence export, in-browser
+  package verification and audit cross-check), Alerts (approve or reject approvals, resolve held runs, refused
+  requests, Slack and webhook channels, delivery log) and Settings (operator management).
+- Pages load on demand; charts load only with the pages that use them.
+- `frontend/e2e/demo-gateway.sh` runs a throwaway gateway against the mock upstream (`DOW_EXECUTION_MODE=mock`) and
+  sends real traffic through it; `e2e/console-pages.cjs` tests every page in a browser at three screen sizes.
+
 ### AgentVault console (Phase 1 of the frontend)
 - New React console in `frontend/`, served by the gateway at `/dashboard` and the other console routes with its own
   strict CSP (scripts, fonts and images from its own origin only). Sign-in with password, TOTP code or the bootstrap
   token; forced two-factor enrolment when required; sign-out revokes the session; any 401 ends the session.
 - App shell: collapsible sidebar, mobile drawer, project switcher (mock-mode projects hidden by default), gateway
   readiness and environment from `/health/ready`, and a notification centre with real pending approvals and held runs.
-- Pages not built yet say so and name the endpoints they will use; no sample data is shown.
 - `/` redirects to `/dashboard` when the console is built, and to `/lab` otherwise. The Docker image builds the console
   in a Node stage; the runtime image stays Python only. CI has a new console job (types, lint, tests, build, audit).
 

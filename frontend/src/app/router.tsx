@@ -1,13 +1,23 @@
+import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
 import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
 import { AppShell } from "@/components/layout/AppShell";
 import { LoginPage } from "@/pages/login/LoginPage";
 import { MfaSetupPage } from "@/pages/login/MfaSetupPage";
-import { SettingsPage } from "@/pages/settings/SettingsPage";
-import { PlannedPage } from "@/pages/placeholder/PlannedPage";
 import { NotFoundPage } from "@/pages/placeholder/NotFoundPage";
+import { LoadingRows } from "@/components/feedback/states";
+
+// Pages load on demand so the first screen (sign-in) stays small. Charts (Recharts) only load with the pages that use them.
+function page<T>(load: () => Promise<T>, name: keyof T): ReactNode {
+  const C = lazy(() => load().then((m) => ({ default: m[name] as unknown as ComponentType })));
+  return (
+    <Suspense fallback={<LoadingRows rows={8} />}>
+      <C />
+    </Suspense>
+  );
+}
 
 // Every console route. The gateway serves index.html for exactly these paths (see backend app/console.py);
-// keep the two lists in step (CONSOLE_ROUTES there).
+// keep the two lists in step (CONSOLE_ROUTES there). Detail views use query parameters, not sub-paths.
 export const routes: RouteObject[] = [
   { path: "/login", element: <LoginPage /> },
   { path: "/setup-2fa", element: <MfaSetupPage /> },
@@ -15,113 +25,16 @@ export const routes: RouteObject[] = [
     element: <AppShell />,
     children: [
       { index: true, element: <Navigate to="/dashboard" replace /> },
-      {
-        path: "/dashboard",
-        element: (
-          <PlannedPage
-            title="Overview"
-            description="Spend, requests and interventions across your AI projects."
-            phase="Phase 2"
-            endpoints={["GET /admin/spend", "GET /admin/projects/{id}/usage", "GET /admin/monitor", "GET /admin/approvals", "GET /admin/held-runs"]}
-            labTab="Gateway Monitor"
-          />
-        ),
-      },
-      {
-        path: "/monitor",
-        element: (
-          <PlannedPage
-            title="Live Monitor"
-            description="Every gateway request as it is reserved, forwarded and settled."
-            phase="Phase 3"
-            endpoints={["GET /admin/monitor (since, agent_id, model, decision, status)", "GET /admin/requests/{id}"]}
-            labTab="Gateway Monitor"
-          />
-        ),
-      },
-      {
-        path: "/projects",
-        element: (
-          <PlannedPage
-            title="Projects"
-            description="Projects, their budgets and their API keys."
-            phase="Phase 4"
-            endpoints={["GET /admin/projects", "POST /admin/projects", "PATCH /admin/projects/{id}", "GET|POST /admin/projects/{id}/keys", "DELETE /admin/keys/{id}"]}
-          />
-        ),
-      },
-      {
-        path: "/agents",
-        element: (
-          <PlannedPage
-            title="Agents"
-            description="Agents seen by the gateway, with their budgets and spend."
-            phase="Phase 4"
-            endpoints={["GET /admin/projects/{id}/usage", "GET /admin/spend?agent_id=", "PUT /admin/projects/{id}/budgets"]}
-          />
-        ),
-      },
-      {
-        path: "/budgets",
-        element: (
-          <PlannedPage
-            title="Budgets & Policies"
-            description="Budget hierarchy and the graduated enforcement ladder."
-            phase="Phase 4"
-            endpoints={["GET /admin/projects/{id}/usage", "PUT /admin/projects/{id}/budgets", "PATCH /admin/projects/{id}", "GET /admin/projects/{id}/runs/{run}"]}
-            labTab="Economic Ledger"
-          />
-        ),
-      },
-      {
-        path: "/digital-twin",
-        element: (
-          <PlannedPage
-            title="Digital Twin"
-            description="Estimate a task's LLM cost before it runs."
-            phase="Phase 5"
-            endpoints={["POST /admin/projects/{id}/twin/preview", "GET /admin/projects/{id}/twin/{run}", "GET /admin/projects/{id}/prediction-accuracy"]}
-            labTab="Digital Twin"
-          />
-        ),
-      },
-      {
-        path: "/security-lab",
-        element: (
-          <PlannedPage
-            title="Security Lab"
-            description="Run attack scenarios against the firewall on mock providers."
-            phase="Phase 5"
-            endpoints={["GET /admin/lab/scenarios", "POST /admin/lab/scenarios/{name}/run", "GET /admin/lab/runs/{id}"]}
-            labTab="Attack Lab"
-          />
-        ),
-      },
-      {
-        path: "/audit",
-        element: (
-          <PlannedPage
-            title="Audit & Evidence"
-            description="Tamper-evident audit log and evidence packages."
-            phase="Phase 5"
-            endpoints={["GET /admin/audit", "GET /admin/projects/{id}/audit", "GET /admin/audit/verify", "GET /admin/projects/{id}/evidence"]}
-            labTab="Evidence & Audit"
-          />
-        ),
-      },
-      {
-        path: "/alerts",
-        element: (
-          <PlannedPage
-            title="Alerts"
-            description="Approvals, held runs and Slack or webhook notifications."
-            phase="Phase 5"
-            endpoints={["GET /admin/approvals", "POST /admin/approvals/{id}/approve|reject", "GET /admin/held-runs", "GET|POST /admin/notifications/channels"]}
-            labTab="Human Approval"
-          />
-        ),
-      },
-      { path: "/settings", element: <SettingsPage /> },
+      { path: "/dashboard", element: page(() => import("@/pages/dashboard/OverviewPage"), "OverviewPage") },
+      { path: "/monitor", element: page(() => import("@/pages/monitor/MonitorPage"), "MonitorPage") },
+      { path: "/projects", element: page(() => import("@/pages/projects/ProjectsPage"), "ProjectsPage") },
+      { path: "/agents", element: page(() => import("@/pages/agents/AgentsPage"), "AgentsPage") },
+      { path: "/budgets", element: page(() => import("@/pages/budgets/BudgetsPage"), "BudgetsPage") },
+      { path: "/digital-twin", element: page(() => import("@/pages/twin/DigitalTwinPage"), "DigitalTwinPage") },
+      { path: "/security-lab", element: page(() => import("@/pages/lab/SecurityLabPage"), "SecurityLabPage") },
+      { path: "/audit", element: page(() => import("@/pages/audit/AuditPage"), "AuditPage") },
+      { path: "/alerts", element: page(() => import("@/pages/alerts/AlertsPage"), "AlertsPage") },
+      { path: "/settings", element: page(() => import("@/pages/settings/SettingsPage"), "SettingsPage") },
       { path: "*", element: <NotFoundPage /> },
     ],
   },
