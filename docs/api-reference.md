@@ -66,7 +66,7 @@ Authentication: none (username + password).
 
 Login
 
-Body: `username`: string (required); `password`: string (required)
+Body: `username`: string (required); `password`: string (required); `totp`: string
 
 ### `POST /admin/logout`
 
@@ -84,7 +84,7 @@ List Operators
 
 Create Operator
 
-Body: `username`: string (required); `password`: string (required); `role`: string (required); `display_name`: string
+Body: `username`: string (required); `password`: string (required); `role`: string (required); `display_name`: string; `project_ids`: array
 
 ### `PATCH /admin/operators/{operator_id}`
 
@@ -92,7 +92,7 @@ Patch Operator
 
 Parameters: `operator_id` (path)
 
-Body: `role`: string; `disabled`: boolean; `password`: string
+Body: `role`: string; `disabled`: boolean; `password`: string; `mfa_reset`: boolean; `project_ids`: array
 
 ## Admin: projects, keys, budgets
 
@@ -288,4 +288,13 @@ Ready
 
 ## Other
 
+- `GET /admin/audit/verify`
 - `GET /admin/held-runs`
+- `POST /admin/mfa/enable`
+- `POST /admin/mfa/setup`
+- `GET /admin/notifications`
+- `GET /admin/notifications/channels`
+- `POST /admin/notifications/channels`
+- `DELETE /admin/notifications/channels/{channel_id}`
+- `PATCH /admin/notifications/channels/{channel_id}`
+- `POST /admin/notifications/channels/{channel_id}/test`

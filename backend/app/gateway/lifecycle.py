@@ -28,6 +28,16 @@ async def _reconcile_loop(interval_s: int) -> None:
         await asyncio.sleep(interval_s)
 
 
+async def _notify_loop(interval_s: int) -> None:
+    from app.gateway import notify
+    while True:
+        try:
+            await anyio.to_thread.run_sync(notify.dispatch_once)
+        except Exception:
+            logger.exception("Notification dispatch failed; retrying")
+        await asyncio.sleep(interval_s)
+
+
 def bootstrap_admin() -> bool:
     """Creates the first admin operator from DOW_BOOTSTRAP_ADMIN_USERNAME / _PASSWORD(_FILE), only if no operator
     exists yet. Idempotent; never changes an existing account. Returns True if one was created."""
@@ -65,8 +75,10 @@ async def gateway_lifespan(app):
                 settings.environment, settings.execution_mode,
                 "configured" if settings.upstream_api_key else "NOT configured: mock-mode projects only")
     task = asyncio.create_task(_reconcile_loop(settings.reconcile_interval_s))
+    notifier = asyncio.create_task(_notify_loop(settings.notify_interval_s))
     try:
         yield
     finally:
         task.cancel()
+        notifier.cancel()
         await get_upstream().aclose()

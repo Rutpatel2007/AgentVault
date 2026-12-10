@@ -24,8 +24,9 @@ class UnpricedModel(ValueError):
     pass
 
 
-def model_prices(model: str) -> Dict[str, float]:
-    pricing = ProviderPricingConfig.LLM_PRICING.get((model or "").strip())
+def model_prices(model: str, on: Optional[str] = None) -> Dict[str, float]:
+    """Rates in force for a model on a UTC date (default today), honouring announced price_changes."""
+    pricing = ProviderPricingConfig.effective_pricing(model, on)
     if not pricing:
         raise UnpricedModel(
             f"Model '{model}' has no configured price. Add it to the pricing table "

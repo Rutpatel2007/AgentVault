@@ -37,6 +37,7 @@ Exit codes: 0 completed (see the report for pass/fail per check), 1 a check fail
 anything (no key, bad model, ceiling, no confirmation), 3 a credential appeared in the output (nothing written).
 """
 import argparse
+import math
 import json
 import os
 import sys
@@ -183,6 +184,17 @@ def residual_micros(model: str) -> int:
 def _key() -> Optional[str]:
     from app.gateway.config import _secret
     return _secret("DOW_UPSTREAM_API_KEY") or _secret("GEMINI_API_KEY")
+
+
+def provider_error(body: Any) -> Dict[str, Any]:
+    """error_code and error_status from an error body. Gemini's OpenAI-compatible layer wraps its error in a list
+    ([{"error": {...}}]), which the gateway relays unchanged. The message is never recorded: it can echo request data."""
+    if isinstance(body, list):
+        body = body[0] if body else {}
+    err = body.get("error") if isinstance(body, dict) else None
+    if not isinstance(err, dict):
+        return {"error_code": None, "error_status": None}
+    return {"error_code": err.get("code"), "error_status": err.get("status")}
 
 
 def check_models(base_url: str, key: str, model: str, transport=None) -> Dict[str, Any]:
@@ -341,13 +353,14 @@ def run_scenarios(gw: Gateway, key: str, scen: List[Scenario], mock: bool, upstr
                 out["request_id"] = resp.headers.get("X-DoW-Request-Id")
                 out["action"] = resp.headers.get("X-DoW-Action")
                 j = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+                if resp.status_code != 200:
+                    out.update(provider_error(j))
+                    j = {}
                 if resp.status_code == 200:
                     out["response_id"] = j.get("id")
                     out["response_model"] = j.get("model")
                     out["usage"] = j.get("usage")
                     out["content_chars"] = len(((j.get("choices") or [{}])[0].get("message") or {}).get("content") or "")
-                else:
-                    out["error_code"] = (j.get("error") or {}).get("code")
         except httpx.HTTPError as exc:  # never record the exception text: it can carry request data
             out["client_error"] = exc.__class__.__name__
         rid = out.get("request_id")
@@ -392,7 +405,8 @@ def _run_basic(s, c, send, ledger, metering, *_):
           and bool(r.get("provider_response_id")) and r.get("provider_response_id") == o.get("response_id")
           and recomputed == r.get("actual_micros"))
     return {"pass": ok, "requests": [o], "observed": {
-        "http_status": o.get("status"), "usage_in_response": o.get("usage"), "usage_source": r.get("usage_source"),
+        "http_status": o.get("status"), "provider_error_status": o.get("error_status"),
+        "usage_in_response": o.get("usage"), "usage_source": r.get("usage_source"),
         "reserved_usd": _usd(metering, r.get("reserved_micros")), "charged_usd": _usd(metering, r.get("actual_micros")),
         "provider_response_id_matches": r.get("provider_response_id") == o.get("response_id"),
         "served_model": r.get("provider_model"), "pricing_recomputed_matches": recomputed == r.get("actual_micros")}}
@@ -665,7 +679,9 @@ def main(argv=None, *, interactive: Optional[bool] = None) -> int:
     out.update(ceiling_usd=ceiling, gateway_budget_usd=metering.usd(max(budget, 0)))
     if budget <= 0 or worst > budget:
         pre["ceiling_check"] = ("REFUSED: the ceiling cannot cover the residual exposure plus the planned requests for "
-                                f"{args.model}. Raise DOW_LIVE_MAX_USD or use {DEFAULT_MODEL}.")
+                                f"{args.model}. It needs at least "
+                                f"${math.ceil(metering.usd(residual * in_flight + worst) * 100) / 100:.2f} "
+                                f"(--max-usd or DOW_LIVE_MAX_USD), or use {DEFAULT_MODEL}.")
         print(pre["ceiling_check"])
         return finish("refused", 2)
     pre["ceiling_check"] = "ok: planned worst case + residual exposure fit the ceiling"

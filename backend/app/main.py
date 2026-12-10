@@ -38,9 +38,11 @@ def create_app() -> FastAPI:
     from app.gateway.router import router as gateway_router
     from app.gateway.admin import router as gateway_admin_router
     from app.gateway.health import router as health_router
+    from app.gateway.metrics import router as metrics_router
     app.include_router(gateway_router)
     app.include_router(gateway_admin_router)
     app.include_router(health_router)
+    app.include_router(metrics_router)
 
     @app.get("/lab", include_in_schema=False)
     def read_security_lab():

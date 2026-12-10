@@ -36,7 +36,8 @@ Provider billing alerts arrive after the money is spent. Denial of Wallet puts t
   operator instead of running.
 - **Ledger and evidence**: integer micro-USD accounting, settlement from provider usage, fail-closed handling of every
   failure mode, per-request lifecycle traces, reproducible hashed evidence packages, provenance on every number.
-- **Operators**: accounts with roles, audit log, and the Security Lab console at `/lab`.
+- **Operators**: accounts with roles, TOTP second factor, per-project scope, a hash-chained (tamper-evident) audit
+  log, and the Security Lab console at `/lab`. Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 - **Python SDK** with typed errors and nine runnable examples.
 
 ## Quickstart (no provider key needed)
@@ -52,9 +53,15 @@ Then follow [docs/quickstart.md](docs/quickstart.md). For live use, set `GEMINI_
 
 ## Status
 
-Version **1.0.0-rc1**. All behaviour is tested against a built-in mock provider on SQLite and PostgreSQL. **It has not
-been validated against a live provider yet**; see [docs/gemini.md](docs/gemini.md) for what that run must confirm. No
+Version **1.0.0-rc1**. All behaviour is tested against a built-in mock provider on SQLite and PostgreSQL. **Live
+validation against Gemini passed** on 2026-12-08 with `gemini-3.5-flash-lite`: safe, reasoning and concurrency checks
+ran with real requests and every charge re-computed exactly. See [docs/gemini.md](docs/gemini.md). A 4-replica load
+test showed no overspend under 200 simultaneous requests ([report](docs/reports/load-test-2026-12-08.md)). No
 formal security audit has been done. See [docs/AUDIT.md](docs/AUDIT.md) for the capability matrix.
+
+**Evaluating it for a team or company:** [docs/enterprise.md](docs/enterprise.md) has a two-week pilot plan and
+security questionnaire answers. **Running it in production:** [docs/production.md](docs/production.md) covers an empty server to a live gateway:
+HTTPS, backups, metrics and alerts. Day-to-day operation is in [docs/operations.md](docs/operations.md).
 
 ## Documentation
 

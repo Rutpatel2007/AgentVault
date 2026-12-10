@@ -46,13 +46,23 @@ checks. New tests from this review are in `backend/tests/test_release_security.p
 - `ruff check` (pyflakes, pycodestyle errors, bugbear; config in `backend/ruff.toml`): clean.
 - `mypy` (gateway and SDK; config in `backend/mypy.ini`): clean with `strict_optional = False`.
 
+## Additions on 2026-12-08
+
+| Area | Change | Tests |
+| --- | --- | --- |
+| Audit integrity | Hash-chained audit log with optional HMAC key; verification names the first changed, deleted or truncated event; concurrent writers form one chain | `test_release_audit_chain.py` |
+| Second factor | TOTP (RFC 6238) enrolment and login; replayed and wrong codes refused and counted toward lockout; required in production; admin reset | `test_release_mfa.py` |
+| Bootstrap token | Disabled in production once an enabled admin exists | `test_bootstrap_token_stops_once_an_admin_exists_when_configured` |
+| Per-project scope | Scoped operators get 404 outside their projects (including keys, approvals and requests owned elsewhere) and on cross-project routes | `test_release_project_scope.py` |
+| Live provider | Full live validation against Gemini (`gemini-3.5-flash-lite`) | [gemini.md](gemini.md) |
+
 ## Remaining risk (not fixed in this release)
 
-- **Audit log is not tamper-proof in the database.** Exported evidence packages are hash-verified, but someone with
-  write access to the database can change audit rows before an export. Use database permissions and backups; an
-  append-only or hash-chained audit table is future work.
+- **Audit log integrity depends on the HMAC key staying secret.** Since 2026-12-08 audit events are hash-chained
+  (`audit-verify`, `GET /admin/audit/verify`); without `DOW_AUDIT_HMAC_KEY`, someone with database write access could
+  recompute the chain after an edit. Events written before migration 0012 are unchained.
 - **Type checking without strict Optional.** Turning on `strict_optional` reports about 50 places where Optional rows
   are checked at run time rather than by the type checker. Tests cover those paths; the type check does not.
-- **The bootstrap admin token is a shared secret.** It is meant for first setup; rotate or unset it once operator
-  accounts exist.
+- **The bootstrap admin token is a shared secret.** In production it stops working once an enabled admin operator
+  exists (unless `DOW_ADMIN_TOKEN_AFTER_SETUP=1`); elsewhere, rotate or unset it once operator accounts exist.
 - **No external review.** Nothing here has been reviewed by a third party.

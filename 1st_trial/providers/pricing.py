@@ -38,6 +38,21 @@ class ProviderPricingConfig:
             "input_per_1m": 2.00, "output_per_1m": 12.00,
             "long_context_threshold": 200_000, "input_per_1m_long": 4.00, "output_per_1m_long": 18.00,
         },
+        # Verified 2026-12-08 against https://aistudio.google.com/docs/pricing (Standard, text).
+        "gemini-3.5-flash-lite": {
+            "input_per_1m": 0.30,
+            "output_per_1m": 2.50
+        },
+        # Verified 2026-12-08 against https://aistudio.google.com/docs/pricing (Standard, text). Google doubles
+        # both Flash prices on 2027-01-01; the gateway applies price_changes from that date.
+        "gemini-3.6-flash": {
+            "input_per_1m": 0.75, "output_per_1m": 3.75,
+            "price_changes": [{"from": "2027-01-01", "input_per_1m": 1.50, "output_per_1m": 7.50}],
+        },
+        "gemini-3.8-flash": {
+            "input_per_1m": 0.75, "output_per_1m": 3.75,
+            "price_changes": [{"from": "2027-01-01", "input_per_1m": 1.50, "output_per_1m": 7.50}],
+        },
         # Planning alias used by the Digital Twin simulator; priced as gemini-3.1-pro-preview.
         "gemini-3.1-pro": {
             "input_per_1m": 2.00, "output_per_1m": 12.00,
@@ -66,6 +81,9 @@ class ProviderPricingConfig:
         "gemini-2.5-flash-lite": {"capability": 0.78, "display_name": "Flash Lite"},
         "gemini-2.5-flash": {"capability": 0.90, "display_name": "Flash"},
         "gemini-2.5-pro": {"capability": 0.95, "display_name": "2.5 Pro"},
+        "gemini-3.5-flash-lite": {"capability": 0.85, "display_name": "3.5 Flash Lite"},
+        "gemini-3.6-flash": {"capability": 0.92, "display_name": "3.6 Flash"},
+        "gemini-3.8-flash": {"capability": 0.94, "display_name": "3.8 Flash"},
         "gemini-3.1-pro-preview": {"capability": 0.97, "display_name": "Pro"},
         "gemini-3.1-pro": {"capability": 0.97, "display_name": "Pro"},
     }
@@ -106,14 +124,35 @@ class ProviderPricingConfig:
         return profile["display_name"] if profile else (model or "unknown")
 
     @classmethod
+    def effective_pricing(cls, model: Optional[str], on: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        """Rates in force for a model on a UTC date (YYYY-MM-DD, default today), or None if unpriced.
+        An entry may carry "price_changes": [{"from": "YYYY-MM-DD", <rate keys>...}], applied from that
+        date on, so a price change the provider has announced takes effect on its day without a release."""
+        pricing = cls.LLM_PRICING.get((model or "").strip())
+        if not pricing:
+            return None
+        changes = pricing.get("price_changes")
+        if not changes:
+            return pricing
+        if on is None:
+            from datetime import datetime, timezone
+            on = datetime.now(timezone.utc).date().isoformat()
+        rates = {k: v for k, v in pricing.items() if k != "price_changes"}
+        for change in sorted(changes, key=lambda c: c["from"]):
+            if change["from"] <= on:
+                rates.update({k: v for k, v in change.items() if k != "from"})
+        return rates
+
+    @classmethod
     def most_expensive_pricing(cls) -> Dict[str, float]:
-        return max(cls.LLM_PRICING.values(), key=lambda p: p["input_per_1m"] + p["output_per_1m"])
+        current = [cls.effective_pricing(m) or {} for m in cls.LLM_PRICING]
+        return max(current, key=lambda p: p["input_per_1m"] + p["output_per_1m"])
 
     @classmethod
     def blended_price_per_token(cls, model: Optional[str], output_share: float = 0.2) -> float:
         """USD per token for a given input/output token mix. Unknown models are priced
         at the most expensive known rate so estimates never under-count."""
-        pricing = cls.LLM_PRICING.get((model or "").strip()) or cls.most_expensive_pricing()
+        pricing = cls.effective_pricing(model) or cls.most_expensive_pricing()
         output_share = max(0.0, min(1.0, output_share))
         return ((1 - output_share) * pricing["input_per_1m"] + output_share * pricing["output_per_1m"]) / 1_000_000.0
 
@@ -146,7 +185,7 @@ class ProviderPricingConfig:
         if not model_clean:
             model_clean = "gemini-2.5-flash"
 
-        pricing = cls.LLM_PRICING.get(model_clean, cls.LLM_PRICING["gemini-2.5-flash"])
+        pricing = cls.effective_pricing(model_clean) or cls.LLM_PRICING["gemini-2.5-flash"]
         rin, rout = pricing["input_per_1m"], pricing["output_per_1m"]
         threshold = pricing.get("long_context_threshold")
         if threshold and input_tokens > threshold:

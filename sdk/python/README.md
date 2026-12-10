@@ -1,7 +1,7 @@
 # dow_sdk (Python)
 
 Client for the Denial of Wallet gateway: scope propagation, typed errors, usage inspection, and waiting for approvals
-and Digital Twin plans. Version 1.0.0rc1. Full guide: [docs/sdk.md](../../docs/sdk.md).
+and Digital Twin plans. Version 1.0.0rc1. Full guide: [docs/sdk.md](https://github.com/Rutpatel2007/AgentVault/blob/main/docs/sdk.md).
 
 ```bash
 pip install -e "sdk/python[openai]"

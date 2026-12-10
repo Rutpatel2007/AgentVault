@@ -1,0 +1,42 @@
+# TLS-terminating reverse proxy for Denial of Wallet. Caddy obtains and renews a Let's Encrypt certificate for
+# DOW_DOMAIN automatically (ports 80 and 443 must reach this host, and the DNS name must point at it).
+{
+	email {$ACME_EMAIL}
+	servers {
+		# Only Caddy sets X-Forwarded-For; the gateway trusts it because DOW_TRUST_PROXY_HEADERS=1 in this overlay.
+		trusted_proxies static private_ranges
+	}
+}
+
+{$DOW_DOMAIN} {
+	encode zstd gzip
+
+	# /metrics is for Prometheus on the internal network only; never serve it publicly.
+	@metrics path /metrics
+	respond @metrics 404
+
+	reverse_proxy {
+		# Every gateway replica (docker compose up --scale gateway=N), re-resolved from Docker DNS.
+		dynamic a {
+			name gateway
+			port 8000
+			refresh 5s
+		}
+		lb_policy least_conn
+		# Passive health: a replica that cannot be reached is skipped for 30 s, and a request that could not be
+		# delivered is tried on another replica (only connection failures; a request that reached a gateway is
+		# never retried, so it cannot be billed twice). No unhealthy_status: a 503 may be the provider's, relayed.
+		fail_duration 30s
+		lb_try_duration 5s
+		# Streaming responses must not be buffered.
+		flush_interval -1
+		transport http {
+			read_timeout 180s
+		}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

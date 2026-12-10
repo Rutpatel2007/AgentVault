@@ -1,0 +1,49 @@
+# Scheduled live validation against the real Gemini API (paid, capped). Separate from ci.yml, which never reads a
+# provider secret.
+#
+# Off until you opt in:
+#   1. Settings > Environments > New environment "live-provider". Add the secret GEMINI_API_KEY there, and add
+#      yourself under "Required reviewers" so every run waits for your approval before it can spend anything.
+#   2. Settings > Secrets and variables > Actions > Variables: LIVE_VALIDATION_ENABLED = true
+#      (optionally LIVE_VALIDATION_MODEL, default gemini-3.5-flash-lite, and LIVE_VALIDATION_MAX_USD, default 0.20).
+# Each run uses the safe tier only (seven checks, about $0.0002 at paid prices; $0 on the free tier) and stops at
+# the ceiling. Results are uploaded as an artifact; the key is never printed (the harness redacts it).
+name: live-validation
+on:
+  schedule:
+    - cron: "17 3 * * 1"  # Mondays 03:17 UTC (08:47 IST)
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Gemini model"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    if: vars.LIVE_VALIDATION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: live-provider
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r backend/requirements.txt
+      - name: Live validation (safe tier, capped)
+        working-directory: backend
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MODEL: ${{ inputs.model || vars.LIVE_VALIDATION_MODEL || 'gemini-3.5-flash-lite' }}
+          MAX_USD: ${{ vars.LIVE_VALIDATION_MAX_USD || '0.20' }}
+        run: >-
+          python -m tools.live_validation --model "$MODEL" --max-usd "$MAX_USD"
+          --yes --accept-residual-exposure --out /tmp/live
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-validation
+          path: /tmp/live

@@ -4,9 +4,10 @@ What this release does not do, or does only partly. Read this before relying on 
 
 ## Validation
 
-- **Nothing is live-validated.** Every test, benchmark and acceptance result is from the built-in mock provider
-  (`MOCK_PROVIDER`). The Gemini harness is ready but has not been run with a key, so Gemini's real usage reporting,
-  reasoning-token behaviour, error shapes and streaming edge cases are untested against the real service.
+- **Live-validated on one model.** Every tier of the Gemini harness passed against the real service on 2026-12-08
+  with `gemini-3.5-flash-lite` except the `reasoning_effort=none` probe, which confirmed 3.x models keep reasoning on
+  (see [gemini.md](gemini.md)). Other models, and every other test, benchmark and acceptance result, use the built-in
+  mock provider (`MOCK_PROVIDER`). Charges have not been matched against a Google invoice (free-tier key).
 - **Benchmarks are synthetic.** Workload families are modelled on documented incident patterns, not recorded customer
   traffic. Detection rates, prevented spend and overhead are properties of these workloads on one machine.
 - **Digital Twin accuracy is unknown.** On benchmark runs the twin predicts from a task label while the generator
@@ -25,7 +26,8 @@ What this release does not do, or does only partly. Read this before relying on 
   predicted outputs, service tiers) are refused, not forwarded.
 - Tool costs incurred outside the LLM call (search APIs, TTS, your own services) are not seen.
 - Prices come from a hand-maintained table (`1st_trial` `ProviderPricingConfig.LLM_PRICING`, overridable with
-  `DOW_PRICING_FILE`); a provider price change needs a release or a pricing file. Unknown models are refused.
+  `DOW_PRICING_FILE`); a provider price change needs a release or a pricing file, unless it was announced and
+  entered as a dated `price_changes` entry. Unknown models are refused.
 
 ## Enforcement
 
@@ -38,14 +40,23 @@ What this release does not do, or does only partly. Read this before relying on 
 
 ## Operations and security
 
-- No OIDC/SSO, MFA or per-project operator scoping; roles are global (viewer, operator, admin).
-- The audit table is not tamper-proof in the database. Evidence packages detect changes after export but do not
-  prove authenticity; sign the manifest hash or store it append-only if you need that.
+- No OIDC/SSO or SAML. Operators have their own accounts with TOTP second factor, roles, and optional per-project
+  scope.
+- The audit log is hash-chained; it resists edits by someone who lacks `DOW_AUDIT_HMAC_KEY`. Copy the chain head
+  somewhere append-only if you need proof against an administrator who holds the key.
 - The bootstrap admin token is a shared secret meant for first setup.
 - Type checking runs without strict Optional checks (tests cover those paths).
-- Tested deployment is a single gateway replica with Postgres 16 via Docker Compose. Several replicas share the
-  ledger safely (reservations are atomic in the database) but this was not load-tested.
+- Several replicas share the ledger safely: `tools/load_test.py` sends 200 simultaneous requests across 4 replicas
+  at a budget that fits 25, and exactly 25 are allowed with no overspend
+  ([report](reports/load-test-2026-12-08.md)). All requests of one project update the same budget rows, so one
+  project's throughput is bounded by Postgres row locks. The measured figure is about 75 requests/s at 32 concurrent
+  requests, on a laptop running Docker Desktop. Different projects do not contend with each other.
+- Gateway overhead (receive to forward) was 37 ms p50 unloaded and 123 ms p50 under that load on the same laptop. It
+  is mostly Postgres round trips; measure on your own hardware with `tools/load_test.py`.
 - The Security Lab is an operator console, not a multi-tenant customer portal.
+- Retention covers request traces and sent notifications (`cli purge`). Request records themselves are kept, because
+  they are the ledger that budgets reconcile against. They hold metadata only, never prompts or completions.
+- The repository has no software license yet, so others may not use it beyond evaluation until one is published.
 
 ## Out of scope for this release
 

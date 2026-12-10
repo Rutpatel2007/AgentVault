@@ -13,6 +13,7 @@ Reservation protocol (the core safety property):
      be the worst case). A late settlement of an expired reservation applies only the difference.
 """
 import hashlib
+import json
 import secrets
 import uuid
 from dataclasses import dataclass
@@ -23,9 +24,9 @@ from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import IntegrityError
 
-from app.gateway import db
+from app.gateway import audit_chain, db
 from app.gateway.db import (
-    api_keys, approvals, audit_events, budgets, projects, request_events, requests, reservations, run_predictions,
+    api_keys, approvals, audit_events, audit_head, budgets, projects, request_events, requests, reservations, run_predictions,
 )
 
 KEY_PREFIX = "dow_sk_"
@@ -112,6 +113,9 @@ def utcnow() -> datetime:
 
 def new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:24]}"
+
+
+LAST_USED_RESOLUTION = timedelta(seconds=60)
 
 
 def hash_key(plaintext: str) -> str:
@@ -269,7 +273,17 @@ class Ledger:
             proj = conn.execute(select(projects).where(projects.c.id == key["project_id"])).mappings().first()
             if not proj:
                 return None
-            conn.execute(update(api_keys).where(api_keys.c.id == key["id"]).values(last_used_at=utcnow()))
+            now = utcnow()
+            last = key["last_used_at"]
+            if last is not None and last.tzinfo is None:
+                last = last.replace(tzinfo=timezone.utc)
+            if last is None or now - last >= LAST_USED_RESOLUTION:
+                # At most one write per key per minute: every request writing this row made all traffic on one key
+                # queue behind a single row lock (measured with tools/load_test.py across 4 replicas).
+                conn.execute(update(api_keys).where(and_(
+                    api_keys.c.id == key["id"],
+                    or_(api_keys.c.last_used_at.is_(None), api_keys.c.last_used_at < now - LAST_USED_RESOLUTION))
+                ).values(last_used_at=now))
             return AuthContext(project=dict(proj), api_key_id=key["id"])
 
     # ------------------------------------------------------------------ budgets
@@ -1040,15 +1054,56 @@ class Ledger:
     def _audit(conn: Connection, project_id: Optional[str], actor: str, action: str, target: Optional[str],
                details: Optional[Dict[str, Any]] = None) -> None:
         # An Actor (app.gateway.operators) carries the verified identity; a plain string is recorded as is.
-        conn.execute(audit_events.insert().values(
-            id=new_id("aud"), project_id=project_id, actor=str(actor)[:200], action=action, target=target,
-            details=details, created_at=utcnow(), actor_id=getattr(actor, "operator_id", None),
-            actor_role=getattr(actor, "role", None), auth_method=getattr(actor, "method", None)))
+        row = dict(id=new_id("aud"), project_id=project_id, actor=str(actor)[:200], action=action, target=target,
+                   details=details, created_at=utcnow(), actor_id=getattr(actor, "operator_id", None),
+                   actor_role=getattr(actor, "role", None), auth_method=getattr(actor, "method", None))
+        # Hash chain: bump the head first (a write, so concurrent writers queue here), then link to it.
+        conn.execute(audit_head.update().where(audit_head.c.id == 1).values(seq=audit_head.c.seq + 1))
+        head = conn.execute(select(audit_head.c.seq, audit_head.c.hash).where(audit_head.c.id == 1)).one()
+        prev = head.hash
+        # JSON round trip so the hash covers exactly what the database will return for details
+        row["details"] = json.loads(json.dumps(details, default=str)) if details is not None else None
+        digest = audit_chain.entry_hash(prev, head.seq, row, audit_chain._key())
+        conn.execute(audit_events.insert().values(**row, seq=head.seq, prev_hash=prev, hash=digest))
+        conn.execute(audit_head.update().where(audit_head.c.id == 1).values(hash=digest))
+
+    def purge(self, trace_days: Optional[int], notification_days: Optional[int], actor: str,
+              dry_run: bool = True) -> Dict[str, Any]:
+        """Retention: deletes request lifecycle traces and finished notifications older than the given ages.
+        Request records (the ledger), budgets, approvals and the audit log are kept: they are what reconciliation
+        and the hash chain are checked against. A real run is recorded in the audit log."""
+        from app.gateway.db import notifications, request_events
+        now = utcnow()
+        out: Dict[str, Any] = {"dry_run": dry_run}
+        with self.engine.begin() as conn:
+            if trace_days is not None:
+                cond = request_events.c.at < now - timedelta(days=trace_days)
+                out["trace_events"] = conn.execute(select(func.count()).select_from(request_events).where(cond)).scalar()
+                if not dry_run:
+                    conn.execute(request_events.delete().where(cond))
+            if notification_days is not None:
+                cond = and_(notifications.c.created_at < now - timedelta(days=notification_days),
+                            notifications.c.status.in_(("delivered", "failed")))
+                out["notifications"] = conn.execute(select(func.count()).select_from(notifications).where(cond)).scalar()
+                if not dry_run:
+                    conn.execute(notifications.delete().where(cond))
+            if not dry_run:
+                self._audit(conn, None, actor, "retention.purged", None,
+                            {"trace_days": trace_days, "notification_days": notification_days,
+                             **{k: v for k, v in out.items() if k != "dry_run"}})
+        return out
 
     def audit(self, project_id: Optional[str], actor: str, action: str, target: Optional[str] = None,
               details: Optional[Dict[str, Any]] = None) -> None:
         with self.engine.begin() as conn:
             self._audit(conn, project_id, actor, action, target, details)
+
+    def verify_audit_chain(self) -> Dict[str, Any]:
+        """Re-computes the whole audit hash chain (see app.gateway.audit_chain)."""
+        with self.engine.connect() as conn:
+            rows = [dict(r) for r in conn.execute(select(audit_events)).mappings().all()]
+            head = conn.execute(select(audit_head.c.seq, audit_head.c.hash).where(audit_head.c.id == 1)).first()
+        return audit_chain.verify(rows, dict(head._mapping) if head else None, audit_chain._key())
 
     def list_audit(self, project_id: str, limit: int = 100) -> List[Dict[str, Any]]:
         with self.engine.connect() as conn:

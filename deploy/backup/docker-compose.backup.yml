@@ -1,0 +1,23 @@
+# Scheduled database backups (daily pg_dump, 14 kept, each with a .sha256).
+#
+#   docker compose -f docker-compose.yml -f deploy/backup/docker-compose.backup.yml up -d
+#   ls ./backups                                  # or set DOW_BACKUP_DIR to another folder
+#
+# Rehearse a restore regularly: cd backend && python -m tools.restore_rehearsal --project <name> --env-file ../.env
+services:
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-dow}
+      PGDATABASE: ${POSTGRES_DB:-dow}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      BACKUP_INTERVAL_S: ${BACKUP_INTERVAL_S:-86400}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    volumes:
+      - ./deploy/backup/backup.sh:/backup.sh:ro
+      - ${DOW_BACKUP_DIR:-./backups}:/backups
+    depends_on:
+      db: {condition: service_healthy}

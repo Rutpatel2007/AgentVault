@@ -155,3 +155,23 @@ def test_outputs_are_refused_when_a_credential_appears(tmp_path):
 
 def test_paid_validation_is_not_reachable_from_ci_configuration():
     assert not os.getenv("GEMINI_API_KEY")
+
+
+@pytest.mark.parametrize("body, expected", [
+    ([{"error": {"code": 404, "status": "NOT_FOUND", "message": "secret prompt echo"}}], (404, "NOT_FOUND")),
+    ({"error": {"code": "unpriced_tool", "message": "x"}}, ("unpriced_tool", None)),
+    ([], (None, None)),
+    ({}, (None, None)),
+    ("not json object", (None, None)),
+])
+def test_provider_error_reads_gemini_list_bodies_and_never_the_message(body, expected):
+    out = lv.provider_error(body)
+    assert (out["error_code"], out["error_status"]) == expected
+    assert "message" not in json.dumps(out)
+
+
+def test_ceiling_refusal_names_the_ceiling_the_model_needs(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("GEMINI_API_KEY", "placeholder")
+    rc = lv.main(["--dry-run", "--model", "gemini-3.5-flash-lite", "--max-usd", "0.05", "--out", str(tmp_path / "o")])
+    assert rc == 2
+    assert "needs at least $0.17" in capsys.readouterr().out

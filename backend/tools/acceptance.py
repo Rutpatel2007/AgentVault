@@ -4,6 +4,7 @@ provider. Executable and repeatable; every step records what it observed.
     cd backend && python -m tools.acceptance                 # build, start a clean stack, run, tear down
     cd backend && python -m tools.acceptance --no-build      # use the existing denial-of-wallet image
     cd backend && python -m tools.acceptance --keep          # leave the stack running afterwards
+    cd backend && python -m tools.acceptance --restore-rehearsal   # then back up and restore the database too
 
 It uses its own compose project (dow-acceptance) on 127.0.0.1:18000 with freshly generated secrets in a temporary env
 file, so it never touches another deployment or a .env file. Every LLM request goes to mock-mode projects (no
@@ -13,6 +14,9 @@ statuses and amounts, never secrets.
 Exit code 0 when all 30 steps pass, 1 otherwise.
 """
 import argparse
+import base64
+import hashlib
+import hmac
 import json
 import os
 import secrets
@@ -37,6 +41,14 @@ PROJECT = "dow-acceptance"
 PORT = 18000
 MODEL = "gemini-2.5-flash-lite"
 
+
+
+def totp(secret: str, step: int) -> str:
+    """RFC 6238 code (SHA-1, 6 digits), as an authenticator app computes it."""
+    key = base64.b32decode(secret + "=" * (-len(secret) % 8), casefold=True)
+    d = hmac.new(key, step.to_bytes(8, "big"), hashlib.sha1).digest()
+    o = d[-1] & 0x0F
+    return str((int.from_bytes(d[o:o + 4], "big") & 0x7FFFFFFF) % 1_000_000).zfill(6)
 
 class Acceptance:
     def __init__(self, base: str, compose: Optional[List[str]]):
@@ -67,6 +79,20 @@ class Acceptance:
 
     def admin(self, method: str, path: str, token: Optional[str] = None, **kw) -> httpx.Response:
         return self.http.request(method, path, headers={"Authorization": f"Bearer {token or self.ctx['token']}"}, **kw)
+
+    def sign_in(self, username: str, password: str) -> Dict[str, Any]:
+        """Logs in; in production a first login only allows enrolling a second factor, so enrol one (as an
+        authenticator app would) and return the session, which then carries the operator's full role."""
+        t = self.ok(self.http.post("/admin/login", json={"username": username, "password": password}))
+        out = {"token": t["token"], "mfa_enrolled": False}
+        if t["role"] == "mfa_setup":
+            secret = self.ok(self.admin("POST", "/admin/mfa/setup", token=t["token"]))["secret"]
+            self.ok(self.admin("POST", "/admin/mfa/enable", token=t["token"],
+                               json={"code": totp(secret, int(time.time() // 30))}))
+            r = self.http.post("/admin/login", json={"username": username, "password": password})
+            assert r.status_code == 401 and r.json()["detail"]["code"] == "mfa_required", r.text
+            out["mfa_enrolled"] = True
+        return out
 
     def ok(self, r: httpx.Response, status: int = 200) -> Any:
         assert r.status_code == status, f"{r.request.method} {r.request.url.path}: {r.status_code} {r.text[:300]}"
@@ -143,14 +169,15 @@ class Acceptance:
         self.step(2, "Create or initialize an administrator securely", s2)
 
         def s3():
-            t = self.ok(self.http.post("/admin/login", json={"username": "acceptance-admin", "password": c["admin_pw"]}))
+            t = self.sign_in("acceptance-admin", c["admin_pw"])
             c["token"] = t["token"]
             me = self.ok(self.admin("GET", "/admin/me"))
             assert me["role"] == "admin" and me["auth_method"] == "session", me
             unauth = self.http.get("/admin/projects").status_code
             assert unauth == 401, unauth
-            return {"signed_in_as": me["name"], "role": me["role"], "unauthenticated_admin_status": 401}
-        self.step(3, "Sign in", s3)
+            return {"signed_in_as": me["name"], "role": me["role"], "unauthenticated_admin_status": 401,
+                    "second_factor_enrolled": t["mfa_enrolled"]}
+        self.step(3, "Sign in (with a second factor)", s3)
 
         def s4():
             c["main"] = self.project("acceptance-main", budget_usd=1.0, run_request_limit=6, run_child_limit=2,
@@ -329,7 +356,7 @@ class Acceptance:
             pw = secrets.token_urlsafe(18)
             self.ok(self.admin("POST", "/admin/operators", json={"username": "acceptance-operator", "password": pw,
                                                                   "role": "operator"}))
-            op = self.ok(self.http.post("/admin/login", json={"username": "acceptance-operator", "password": pw}))["token"]
+            op = self.sign_in("acceptance-operator", pw)["token"]
             c["op_token"] = op
             d = self.dow(c["approval"]["key"])
             out: Dict[str, Any] = {}
@@ -506,13 +533,14 @@ def dc(compose: List[str], *args: str) -> None:
         raise RuntimeError(f"docker compose {' '.join(args)} failed: {r.stderr[-800:]}")
 
 
-def write_report(acc: Acceptance, started: datetime, mode: str, out_dir: Optional[Path] = None) -> Path:
+def write_report(acc: Acceptance, started: datetime, mode: str, out_dir: Optional[Path] = None,
+                 rehearsal: Optional[Dict[str, Any]] = None) -> Path:
     out_dir = out_dir or REPO / "docs" / "reports"
     out_dir.mkdir(parents=True, exist_ok=True)
     passed = sum(s["pass"] for s in acc.steps)
     stem = f"acceptance-{started.strftime('%Y-%m-%d')}"
     data = {"started": started.isoformat(), "mode": mode, "provider": "MOCK_PROVIDER (mock-mode projects)",
-            "passed": passed, "total": len(acc.steps), "steps": acc.steps}
+            "passed": passed, "total": len(acc.steps), "steps": acc.steps, "restore_rehearsal": rehearsal}
     (out_dir / f"{stem}.json").write_text(json.dumps(data, indent=2, default=str))
     L = ["# Acceptance test report", "", f"- Run: {started.isoformat()} ({mode})",
          f"- Result: **{passed}/{len(acc.steps)} steps passed**",
@@ -523,6 +551,10 @@ def write_report(acc: Acceptance, started: datetime, mode: str, out_dir: Optiona
         obs = json.dumps(s["observed"], default=str).replace("|", "/")
         L.append(f"| {s['step']} | {s['title']} | {'pass' if s['pass'] else 'FAIL: ' + s.get('error', '')} | "
                  f"{s['seconds']} | `{obs}` |")
+    if rehearsal is not None:
+        L += ["", "## Backup and restore rehearsal", "",
+              f"- Result: **{'pass' if rehearsal['ok'] else 'FAIL'}**",
+              f"- Observed: `{json.dumps(rehearsal, default=str).replace('|', '/')}`"]
     (out_dir / f"{stem}.md").write_text("\n".join(L) + "\n")
     return out_dir / f"{stem}.md"
 
@@ -531,6 +563,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools.acceptance", description=__doc__.split("\n\n")[0])
     ap.add_argument("--no-build", action="store_true", help="use the existing denial-of-wallet image")
     ap.add_argument("--keep", action="store_true", help="leave the stack running")
+    ap.add_argument("--restore-rehearsal", action="store_true",
+                    help="after the 30 steps, dump the database, restore it into a scratch database and verify it "
+                         "(tools/restore_rehearsal.py); a failure fails the run")
     ap.add_argument("--out", type=Path, help="report folder (default docs/reports)")
     ap.add_argument("--base-url", help="run against an already running gateway instead (steps 1 and 29 limited); "
                                        "needs DOW_ACCEPTANCE_ADMIN_PASSWORD for user acceptance-admin")
@@ -554,8 +589,16 @@ def main(argv=None) -> int:
             dc(compose, "build")
     acc = Acceptance(base, compose)
     acc.ctx["admin_pw"] = pw
+    rehearsal = None
     try:
         acc.run()
+        if args.restore_rehearsal and compose:
+            from tools.restore_rehearsal import rehearse
+            try:
+                rehearsal = rehearse(compose, env_file.name)
+            except Exception as exc:  # noqa: BLE001
+                rehearsal = {"ok": False, "error": f"{exc.__class__.__name__}: {exc}"[:800]}
+            print(f"Restore rehearsal: {'pass' if rehearsal['ok'] else 'FAIL'} {json.dumps(rehearsal, default=str)}")
     finally:
         if compose and not args.keep:
             try:
@@ -565,10 +608,10 @@ def main(argv=None) -> int:
         if env_file:
             os.unlink(env_file.name)
     path = write_report(acc, started, "docker compose, clean volumes, DOW_ENV=production" if compose else f"--base-url {base}",
-                        args.out)
+                        args.out, rehearsal)
     passed = sum(s["pass"] for s in acc.steps)
     print(f"\n{passed}/{len(acc.steps)} steps passed. Report: {path}")
-    return 0 if passed == len(acc.steps) == 30 else 1
+    return 0 if passed == len(acc.steps) == 30 and (rehearsal is None or rehearsal["ok"]) else 1
 
 
 if __name__ == "__main__":

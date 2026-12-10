@@ -1,8 +1,20 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "dow-sdk"
 version = "1.0.0rc1"
 description = "Thin client for the Denial of Wallet gateway: scope propagation, structured errors, approval wait"
+readme = "README.md"
 requires-python = ">=3.9"
+keywords = ["llm", "agents", "cost control", "budget", "gateway", "gemini", "openai"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Libraries",
+]
 dependencies = ["httpx>=0.27"]
 
 [project.optional-dependencies]
@@ -10,3 +22,8 @@ openai = ["openai>=1.40"]
 
 [tool.setuptools]
 packages = ["dow_sdk"]
+
+[project.urls]
+Homepage = "https://github.com/Rutpatel2007/AgentVault"
+Documentation = "https://github.com/Rutpatel2007/AgentVault/blob/main/docs/sdk.md"
+Changelog = "https://github.com/Rutpatel2007/AgentVault/blob/main/CHANGELOG.md"

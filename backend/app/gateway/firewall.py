@@ -44,8 +44,9 @@ SCOPE_ID_RE = re.compile(r"^[A-Za-z0-9._:/\-]{1,128}$")
 # table row for it was not legible, so the larger plausible value is used (over-reserve, not under).
 EFFORT_RANK = {"none": 0, "minimal": 1, "low": 2, "medium": 3, "high": 4}
 GEMINI_25_THINKING_BUDGET = {"none": 0, "minimal": 1024, "low": 1024, "medium": 8192, "high": 24576}
-# Per the same docs, reasoning cannot be turned off for these.
-CANNOT_DISABLE_THINKING = ("gemini-2.5-pro", "gemini-3")
+# Per the same docs, reasoning cannot be turned off for these. Confirmed live on 2026-12-08: gemini-3.5-flash-lite
+# with reasoning_effort=none still billed 57 hidden reasoning tokens. Gemini 4 documents no minimal or off level.
+CANNOT_DISABLE_THINKING = ("gemini-2.5-pro", "gemini-3", "gemini-4")
 
 
 @dataclass
@@ -162,8 +163,17 @@ def authorize(ledger: Ledger, auth: AuthContext, body: Dict[str, Any], scope: Re
         gateway_version=_GW["version"], gateway_commit=_GW["commit"], gateway_instance=_GW["instance"],
     )
     if decision.allowed:
-        ledger.log_request(**base, decision="ALLOW", reasons=decision.details or None, status="in_flight",
-                           reserved_micros=decision.reserved_micros)
+        try:
+            ledger.log_request(**base, decision="ALLOW", reasons=decision.details or None, status="in_flight",
+                               reserved_micros=decision.reserved_micros)
+        except Exception:
+            # The request will be refused (fail closed), so give its reservation back at once instead of leaving
+            # it held until the reconciler charges it in full. If even that fails, the reconciler still does.
+            try:
+                ledger.release(decision.reservation_id)
+            except Exception:  # noqa: BLE001
+                pass
+            raise
     else:
         ledger.log_request(**base, decision="HOLD" if decision.action == "HOLD" else "BLOCK",
                            reasons=decision.details, status="blocked", reserved_micros=0, actual_micros=0)
@@ -514,8 +524,8 @@ def _decide(ledger: Ledger, project: Dict[str, Any], body: Dict[str, Any], scope
 
 
 def _thinks_by_default(model: str) -> bool:
-    # Google's thinking docs list 2.5 Flash-Lite as "Off" by default; the other 2.5 and 3.x models think.
-    return model.startswith(("gemini-2.5", "gemini-3")) and not model.startswith("gemini-2.5-flash-lite")
+    # Google's thinking docs list 2.5 Flash-Lite as "Off" by default; the other 2.5, 3.x and 4 models think.
+    return model.startswith(("gemini-2.5", "gemini-3", "gemini-4")) and not model.startswith("gemini-2.5-flash-lite")
 
 
 def _downgrade_ok(project: Dict[str, Any], target: str) -> bool:

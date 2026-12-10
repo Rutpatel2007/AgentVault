@@ -103,7 +103,8 @@ def test_secrets_are_stored_hashed(client, gw):
 def test_sessions_end_on_logout_expiry_disable_and_password_reset(client, gw):
     a = login_as(client, "sam", "viewer")
     assert client.get("/admin/me", headers=a).json() == {"name": "sam", "role": "viewer", "auth_method": "session",
-                                                          "operator_id": client.get("/admin/me", headers=a).json()["operator_id"]}
+                                                          "operator_id": client.get("/admin/me", headers=a).json()["operator_id"],
+                                                          "project_ids": None}
     assert client.post("/admin/logout", headers=a).status_code == 200
     assert client.get("/admin/me", headers=a).status_code == 401
     b = {"Authorization": "Bearer " + client.post("/admin/login", json={"username": "sam", "password": PW}).json()["token"]}

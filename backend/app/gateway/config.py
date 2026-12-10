@@ -91,6 +91,21 @@ class GatewaySettings:
     bootstrap_admin_username: Optional[str] = None
     bootstrap_admin_password: Optional[str] = None
     gemini_model: str = "gemini-2.5-flash-lite"
+    # Public base URL (https://dow.example.com): links in notifications.
+    public_url: Optional[str] = None
+    # Notification delivery: dispatcher period, repeat-collapsing window, private destinations allowed.
+    notify_interval_s: int = 5
+    notify_dedupe_s: int = 900
+    notify_allow_private_networks: bool = False
+    # Database connections per replica (validated here; used by db.make_engine).
+    db_pool_size: int = 10
+    db_max_overflow: int = 5
+    db_pool_timeout_s: int = 10
+    # Operators without a confirmed TOTP second factor can only set one up (production default: on).
+    require_mfa: bool = False
+    # The DOW_ADMIN_TOKEN bootstrap identity stops working once an enabled admin operator exists
+    # (production default: on); set DOW_ADMIN_TOKEN_AFTER_SETUP=1 to keep it as a break-glass credential.
+    admin_token_after_setup: bool = True
     errors: Tuple[str, ...] = field(default=(), compare=False)
     warnings: Tuple[str, ...] = field(default=(), compare=False)
 
@@ -171,6 +186,8 @@ def _load() -> GatewaySettings:
     if not key:
         warnings.append("No provider key (GEMINI_API_KEY / DOW_UPSTREAM_API_KEY): only mock-mode projects can make "
                         "requests; provider-mode projects get 503 upstream_not_configured")
+    if prod and not _flag("DOW_REQUIRE_MFA", True):
+        warnings.append("DOW_REQUIRE_MFA=0 in production: operators can sign in with a password alone")
     if prod and not admin_token and not bu:
         warnings.append("Neither DOW_ADMIN_TOKEN nor DOW_BOOTSTRAP_ADMIN_* is set: create the first admin with "
                         "`python -m app.gateway.cli create-operator --role admin`")
@@ -198,6 +215,15 @@ def _load() -> GatewaySettings:
         bootstrap_admin_username=bu,
         bootstrap_admin_password=bp,
         gemini_model=os.getenv("GEMINI_MODEL") or "gemini-2.5-flash-lite",
+        public_url=(os.getenv("DOW_PUBLIC_URL") or "").rstrip("/") or None,
+        notify_interval_s=_raw_int("DOW_NOTIFY_INTERVAL_S", 5, errors, 1),
+        notify_dedupe_s=_raw_int("DOW_NOTIFY_DEDUPE_S", 900, errors, 1),
+        notify_allow_private_networks=_flag("DOW_NOTIFY_ALLOW_PRIVATE_NETWORKS", False),
+        db_pool_size=_raw_int("DOW_DB_POOL_SIZE", 10, errors, 1),
+        db_max_overflow=_raw_int("DOW_DB_MAX_OVERFLOW", 5, errors, 0),
+        db_pool_timeout_s=_raw_int("DOW_DB_POOL_TIMEOUT_S", 10, errors, 1),
+        require_mfa=_flag("DOW_REQUIRE_MFA", prod),
+        admin_token_after_setup=_flag("DOW_ADMIN_TOKEN_AFTER_SETUP", not prod),
         errors=tuple(errors),
         warnings=tuple(warnings),
     )

@@ -34,7 +34,7 @@ def test_upgrade_from_phase2_keeps_data(url, tmp_path):
     eng = db.make_engine(f"sqlite:///{tmp_path}/m.db" if url == "sqlite" else url)
     if url != "sqlite":
         with eng.begin() as c:
-            for t in ("dow_lab_runs", "dow_operator_sessions", "dow_operators", "dow_request_events", "dow_run_predictions", "dow_audit_events", "dow_approvals", "dow_requests", "dow_reservations", "dow_budgets",
+            for t in ("dow_notifications", "dow_notification_channels", "dow_lab_runs", "dow_operator_sessions", "dow_operators", "dow_request_events", "dow_run_predictions", "dow_audit_head", "dow_audit_events", "dow_approvals", "dow_requests", "dow_reservations", "dow_budgets",
                       "dow_api_keys", "dow_projects", "alembic_version", "policy_actions", "attack_events",
                       "usage_events", "agents"):
                 c.exec_driver_sql(f"DROP TABLE IF EXISTS {t} CASCADE")
@@ -66,5 +66,5 @@ def test_release_rollback_one_revision_and_forward(url, tmp_path):
         assert c.execute(text("select version_num from alembic_version")).scalar() == "0010_twin_plans"
     db.migrate(eng)
     with eng.connect() as c:
-        assert c.execute(text("select version_num from alembic_version")).scalar() == "0011_twin_fail_closed"
+        assert c.execute(text("select version_num from alembic_version")).scalar() == "0015_notifications"
     eng.dispose()
