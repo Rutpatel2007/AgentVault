@@ -10,7 +10,7 @@ import anyio
 from app.gateway import db
 from app.gateway.config import get_settings, validate_settings
 from app.gateway.ledger import ledger
-from app.gateway.upstream import get_upstream
+from app.gateway import upstream as upstream_mod
 
 logger = logging.getLogger("dow.gateway")
 
@@ -74,6 +74,12 @@ async def gateway_lifespan(app):
     logger.info("Denial of Wallet started (environment=%s, upstream mode=%s, provider key %s)",
                 settings.environment, settings.execution_mode,
                 "configured" if settings.upstream_api_key else "NOT configured: mock-mode projects only")
+    from app.gateway import providers
+    added = providers.register_prices()
+    for p in providers.describe():
+        logger.info("Provider %s enabled (host %s, key %s)", p["id"], p["host"], p["key"])
+    if added:
+        logger.info("Added %d catalog prices for enabled providers (checked %s)", len(added), providers.PRICES_CHECKED)
     task = asyncio.create_task(_reconcile_loop(settings.reconcile_interval_s))
     notifier = asyncio.create_task(_notify_loop(settings.notify_interval_s))
     try:
@@ -81,4 +87,4 @@ async def gateway_lifespan(app):
     finally:
         task.cancel()
         notifier.cancel()
-        await get_upstream().aclose()
+        await upstream_mod.aclose_all()

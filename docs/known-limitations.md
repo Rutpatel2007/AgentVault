@@ -16,8 +16,11 @@ What this release does not do, or does only partly. Read this before relying on 
 
 ## Providers and pricing
 
-- One upstream protocol: the OpenAI-compatible chat completions endpoint. No native Gemini, Anthropic or embeddings
-  adapters.
+- One upstream protocol: the OpenAI-compatible chat completions endpoint, to any number of providers at once
+  ([providers.md](providers.md)). Anthropic is reached through its OpenAI compatibility layer, which ignores
+  `reasoning_effort` and some parameters. No native Gemini, Anthropic or embeddings adapters.
+- Only Gemini is live-validated. The other presets are tested against the mock provider; run
+  `tools/provider_check.py` with your key before relying on one.
 - Input tokens are estimated without the provider's tokenizer (rounded up); provider usage is authoritative at
   settlement. A provider that bills more than a reservation is recorded as overage and stops later requests, but not
   that one request.

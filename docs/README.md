@@ -35,6 +35,7 @@ reaches the provider. Version 1.0.0-rc1.
 | [Troubleshooting](troubleshooting.md) | Common errors and how to read them |
 | [Live validation](live-validation.md) | The paid, opt-in Gemini validation harness |
 | [Gemini](gemini.md) | How the gateway talks to Gemini and the known limits |
+| [Providers](providers.md) | OpenAI, Anthropic, Groq, DeepSeek, Mistral, xAI and others, several at once; testing one with your key |
 | [Capability audit](AUDIT.md) | What is implemented, tested and validated |
 | [Security review](security-review.md) | The release security review: checks, findings, remaining risk |
 | [Known limitations](known-limitations.md) | What this release does not do |
