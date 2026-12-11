@@ -123,13 +123,23 @@ def _dow_headers(a: Authorization) -> Dict[str, str]:
     return h
 
 
-def _forward_body(body: Dict[str, Any], a: Authorization, stream: bool) -> Dict[str, Any]:
+def _priced(model: Any) -> bool:
+    try:
+        metering.model_prices(model.strip())
+        return True
+    except (AttributeError, metering.UnpricedModel):
+        return False
+
+
+def _forward_body(body: Dict[str, Any], a: Authorization, stream: bool,
+                  cap_param: Optional[str] = None) -> Dict[str, Any]:
     fwd = dict(body)
     fwd["model"] = a.model
     if a.reasoning_effort is not None:
         fwd["reasoning_effort"] = a.reasoning_effort
-    # Respect the client's choice of parameter name; newer OpenAI models only accept max_completion_tokens.
-    if "max_completion_tokens" in body:
+    # Respect the client's choice of parameter name, unless the provider requires one (OpenAI's reasoning models
+    # refuse max_tokens; max_completion_tokens also bounds their reasoning tokens).
+    if cap_param == "max_completion_tokens" or "max_completion_tokens" in body:
         fwd["max_completion_tokens"] = a.max_output_tokens
         fwd.pop("max_tokens", None)
     else:
@@ -581,9 +591,12 @@ async def chat_completions(request: Request):
     if not isinstance(body, dict):
         return openai_error(400, "Request body must be a JSON object", "invalid_request", "invalid_request_error")
 
-    upstream = upstream_for(auth.project)  # mock-mode (lab) projects can never reach the real provider
-    if not upstream.configured:
-        return openai_error(503, "Gateway has no upstream provider key configured (DOW_UPSTREAM_API_KEY)",
+    # Mock-mode (lab) projects can never reach a real provider. Otherwise the model picks the provider (DOW_PROVIDERS).
+    upstream = upstream_for(auth.project, body.get("model"))
+    # An unpriced or missing model is refused by the firewall below (400) whichever upstream it would have used.
+    if not upstream.configured and _priced(body.get("model")):
+        which = f"provider '{upstream.provider}'" if upstream.provider else "the upstream (DOW_UPSTREAM_API_KEY)"
+        return openai_error(503, f"Gateway has no provider key configured for {which}",
                             "upstream_not_configured", "server_error")
 
     # Only a JSON boolean is accepted, so the gateway and the provider cannot disagree about whether a response
@@ -612,7 +625,7 @@ async def chat_completions(request: Request):
         return openai_error(a.http_status, "; ".join(a.reasons), a.error_code or "blocked",
                             headers=_dow_headers(a), dow=_dow_error_detail(a))
 
-    fwd = _forward_body(body, a, stream)
+    fwd = _forward_body(body, a, stream, upstream.output_cap_param)
     overhead_s = time.perf_counter() - t0
     metrics.observe("dow_gateway_overhead_seconds", overhead_s)
     overhead_ms = int(overhead_s * 1000)
