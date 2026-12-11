@@ -444,7 +444,8 @@ def _decide(ledger: Ledger, project: Dict[str, Any], body: Dict[str, Any], scope
                                   trigger="budget_headroom", scope=_scope_of(tight),
                                   observed={"remaining_usd": metering.usd(headroom), "worst_case_usd": metering.usd(worst_for(model, old))},
                                   policy={"min_output_tokens": project["min_output_tokens"]}))
-        elif downgrade and _downgrade_ok(project, downgrade) and worst_for(downgrade, cap) <= headroom:
+        elif (downgrade and _downgrade_ok(project, downgrade) and _same_provider(model, downgrade)
+              and worst_for(downgrade, cap) <= headroom):
             details.append(reason("model_downgraded", f"Model '{model}' replaced by '{downgrade}' to fit the remaining budget",
                                   "DOWNGRADE", trigger="budget_headroom", scope=_scope_of(tight),
                                   observed={"remaining_usd": metering.usd(headroom), "worst_case_usd": metering.usd(worst)},
@@ -537,6 +538,13 @@ def _downgrade_ok(project: Dict[str, Any], target: str) -> bool:
     except metering.UnpricedModel:
         return False
     return True
+
+
+def _same_provider(model: str, target: str) -> bool:
+    """A downgrade must stay with the provider that serves the requested model: the replacement request would
+    otherwise go to another company, under another key and data agreement, without the client asking."""
+    from app.gateway import providers
+    return providers.routed_provider(model) == providers.routed_provider(target)
 
 
 def _scope_label(b: Dict[str, Any]) -> str:

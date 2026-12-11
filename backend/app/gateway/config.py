@@ -13,6 +13,8 @@ from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
+from app.gateway import providers
+
 if os.getenv("DOW_DOTENV", "1") != "0":  # DOW_DOTENV=0: ignore any .env file (tests, CI)
     load_dotenv()
 
@@ -116,7 +118,8 @@ class GatewaySettings:
 
 # Hosts whose traffic is labelled LIVE (a real, billing provider). Anything else is "unverified"
 # unless DOW_EXECUTION_MODE says otherwise (e.g. "mock" for tools/mock_upstream.py).
-LIVE_PROVIDER_HOSTS = ("generativelanguage.googleapis.com", "api.openai.com")
+# The paid hosts of every provider preset (providers.py) count, so DOW_UPSTREAM_BASE_URL may point at any of them.
+LIVE_PROVIDER_HOSTS = tuple(sorted({"generativelanguage.googleapis.com", "api.openai.com", *providers.live_hosts()}))
 EXECUTION_MODES = ("live", "mock", "unverified")
 
 
@@ -183,7 +186,8 @@ def _load() -> GatewaySettings:
     if bp and len(bp) < 12:
         errors.append("DOW_BOOTSTRAP_ADMIN_PASSWORD must be at least 12 characters")
     key = _secret("DOW_UPSTREAM_API_KEY") or _secret("GEMINI_API_KEY")
-    if not key:
+    providers.validate(errors, warnings)
+    if not key and not providers.enabled_ids():
         warnings.append("No provider key (GEMINI_API_KEY / DOW_UPSTREAM_API_KEY): only mock-mode projects can make "
                         "requests; provider-mode projects get 503 upstream_not_configured")
     if prod and not _flag("DOW_REQUIRE_MFA", True):

@@ -50,6 +50,9 @@ Checks (errors in every environment unless marked):
 | `GEMINI_MODEL` | `gemini-2.5-flash-lite` | Default model of the live validation harness and examples |
 | `DOW_UPSTREAM_BASE_URL` | Gemini OpenAI-compatible endpoint | Any OpenAI-compatible API |
 | `DOW_UPSTREAM_API_KEY` | `GEMINI_API_KEY` | Overrides the upstream key |
+| `DOW_PROVIDERS` | unset | Extra providers used at once, e.g. `openai,anthropic`; requests go to the provider of their model ([providers.md](providers.md)) |
+| `DOW_<ID>_API_KEY` (or `_FILE`) | the provider's usual variable (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, ...) | Key of one enabled provider |
+| `DOW_<ID>_BASE_URL` | the preset's URL | Endpoint of one enabled provider (regional endpoint or proxy) |
 | `DOW_UPSTREAM_TIMEOUT_S` | `120` | Provider request timeout |
 | `DOW_EXECUTION_MODE` | derived from the upstream host | `live`, `mock` or `unverified`: the provenance label stored on each request |
 | `DOW_PRICING_FILE` | unset | JSON overriding or adding model prices |

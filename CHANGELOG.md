@@ -5,6 +5,17 @@ All notable changes to Denial of Wallet. Versions follow semantic versioning; th
 
 ## Unreleased
 
+### Several LLM providers at once
+- `DOW_PROVIDERS=openai,anthropic,...` enables provider presets (Gemini, OpenAI, Anthropic, Groq, DeepSeek, Mistral,
+  xAI, OpenRouter, Together, Ollama), each with its own key; each request goes to the provider that serves its model.
+  Without it, nothing changes.
+- Catalog prices for 20 models of OpenAI, Anthropic, Groq, DeepSeek, Mistral and xAI, checked 2026-12-11 on each
+  provider's pricing page, with long-context tiers; a `DOW_PRICING_FILE` entry wins and may name its `provider`.
+- OpenAI always receives `max_completion_tokens` (its reasoning models refuse `max_tokens`). A budget downgrade never
+  crosses providers. An unpriced model is refused with 400 even when its upstream has no key.
+- `tools/provider_check.py` (and `tools/test_provider.ps1` on Windows) tests one provider with your key for at most
+  $0.05; `tools/start_gateway_providers.ps1` starts the gateway with several providers. See docs/providers.md.
+
 ### AgentVault console (Phases 2 to 6 of the frontend)
 - Every console page is now built on the real admin API (no sample data): Overview (settled spend, requests,
   refusals and active agents with a previous-period comparison, spend and requests-by-outcome charts with table views,
