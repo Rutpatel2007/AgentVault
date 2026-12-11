@@ -858,13 +858,15 @@ class Demo:
                 self.chat(d, "Reply with ok.", max_tokens=5, model=FAILING_MODEL, retry_provider=False)
                 return {"_ok": True, "note": f"{FAILING_MODEL} answered this time, so no failure to show",
                         "request_id": d.last.request_id}
-            except ProviderError as e:
+            except DoWError as e:  # the SDK raises ProviderError for 5xx and a plain DoWError for a provider 404
+                if e.status < 404 or e.code in ("model_not_priced", "unsupported_parameter"):
+                    raise
                 self.wait_settled(main["id"])
                 r = self.record(e.request_id)
                 ev = r["evidence"]
                 stages = [x["stage"] for x in r["trace"]]
                 assert "PROVIDER_FORWARDED" in stages and (ev["cost"]["actual_micros"] or 0) == 0
-                return {"provider_status": e.status, "code": e.code, "reached_provider": True,
+                return {"provider_status": e.status, "provider_said": e.reason[:90], "reached_provider": True,
                         "charged_usd": 0, "reservation_released": True}
         self.check(f"{FAILING_MODEL} is refused by Google: recorded, $0 charged, reservation released", failure)
 
@@ -984,9 +986,11 @@ class Demo:
                     continue
                 run = r.json()
                 s = run.get("summary") or {}
-                checks = s.get("checks") or []
+                not_run = [x["name"] for x in s.get("checks") or [] if x.get("not_executed")]
+                checks = [x for x in s.get("checks") or [] if not x.get("not_executed")]
                 results[name] = {"status": run.get("status"),
                                  "checks_ok": f"{sum(1 for x in checks if x.get('ok'))}/{len(checks)}" if checks else None,
+                                 **({"not_run_by_design": not_run} if not_run else {}),
                                  "prevented_usd": s.get("prevented_usd") or s.get("spend_prevented_usd")}
                 if checks and not all(x.get("ok") for x in checks):
                     results[name]["status"] = "checks failed"
