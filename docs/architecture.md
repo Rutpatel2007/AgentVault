@@ -18,7 +18,7 @@
 | Ledger | `app/gateway/ledger.py`, `app/gateway/db.py` | Atomic reservations, settlement, approvals, runs, audit |
 | Metering | `app/gateway/metering.py` | Pricing in integer micro-USD, token estimates, usage extraction |
 | Upstream | `app/gateway/upstream.py`, `backend/tools/mock_upstream.py` | Forwarding and streaming relay; the mock provider (in-process for mock-mode projects, or standalone) |
-| Digital Twin | `1st_trial/` (engine), `app/gateway/twin_link.py` | Plans and predictions; the gateway decides which plan runs |
+| Digital Twin | `twin_engine/` (engine), `app/gateway/twin_link.py` | Plans and predictions; the gateway decides which plan runs |
 | Admin | `app/gateway/admin.py`, `app/gateway/operators.py` | Projects, keys, budgets, approvals, held runs, evidence |
 | Security Lab | `app/gateway/lab.py`, `app/gateway/static/lab.html` | Operator console and mock attack scenarios |
 | Health | `app/gateway/health.py` | `/health`, `/health/ready` |

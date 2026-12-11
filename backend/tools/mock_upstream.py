@@ -80,7 +80,7 @@ def _authorized(request: Request) -> bool:
 async def models(request: Request):
     if not _authorized(request):
         return JSONResponse(status_code=401, content={"error": {"message": "missing key", "type": "auth"}})
-    import app.core.engine_path  # noqa: F401  (puts 1st_trial on sys.path)
+    import app.core.engine_path  # noqa: F401  (puts twin_engine on sys.path)
     from providers.pricing import ProviderPricingConfig
     return {"object": "list", "data": [{"id": f"models/{m}", "object": "model", "owned_by": "mock"}
                                        for m in ProviderPricingConfig.LLM_PRICING]}

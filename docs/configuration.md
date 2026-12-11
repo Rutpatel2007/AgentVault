@@ -72,7 +72,7 @@ Checks (errors in every environment unless marked):
 
 ## Prices
 
-The default table in `1st_trial/providers/pricing.py` was checked against
+The default table in `twin_engine/providers/pricing.py` was checked against
 https://ai.google.dev/gemini-api/docs/pricing on 2026-11-30 (paid tier, standard, text; output prices
 include thinking tokens; 2.5 Pro and 3.1 Pro use the higher tier above 200K prompt tokens). Prices change:
 re-check them, and override or add models with a `DOW_PRICING_FILE`, for example:

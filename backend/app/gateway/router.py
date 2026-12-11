@@ -654,7 +654,7 @@ async def chat_completions(request: Request):
         await resp.aclose()
         a.trace.append(event("PROVIDER_RESPONSE", http_status=resp.status_code,
                              latency_ms=int((time.perf_counter() - t_fwd) * 1000)))
-        # Provider error statuses are not billed by the provider (assumption recorded in GATEWAY.md).
+        # Provider error statuses are not billed by the provider (assumption recorded in docs/ledger.md).
         await _settle(a, status="upstream_error", input_tokens=0, output_tokens=0, usage_source="none",
                       upstream_status=resp.status_code, release=True)
         try:

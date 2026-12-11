@@ -1,6 +1,6 @@
 # Digital Twin
 
-The Digital Twin (`1st_trial/`, a deterministic cost simulator) predicts what an agent task will cost under three
+The Digital Twin (`twin_engine/`, a deterministic cost simulator) predicts what an agent task will cost under three
 plans before the task starts. The gateway uses the prediction to set the run's budget, and refuses to start a run that
 no plan can do within policy. Predictions are labelled `SIMULATED`; nothing the twin says is treated as a measurement.
 

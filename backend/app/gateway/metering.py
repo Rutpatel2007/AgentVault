@@ -1,6 +1,6 @@
 """Cost and token metering for gateway requests.
 
-Prices come from the shared 1st_trial pricing table (ProviderPricingConfig.LLM_PRICING, USD per
+Prices come from the shared twin_engine pricing table (ProviderPricingConfig.LLM_PRICING, USD per
 1M tokens, overridable with DOW_PRICING_FILE). Unknown models are refused: real traffic must
 never be priced by guesswork.
 
@@ -11,7 +11,7 @@ import json
 import math
 from typing import Any, Dict, Optional
 
-import app.core.engine_path  # noqa: F401  (puts 1st_trial on sys.path)
+import app.core.engine_path  # noqa: F401  (puts twin_engine on sys.path)
 from providers.pricing import ProviderPricingConfig
 
 MICROS_PER_USD = 1_000_000

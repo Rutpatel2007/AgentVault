@@ -19,7 +19,7 @@ It does not mean only that a decision was recorded. All testing used the built-i
 | Check | Command | Result |
 |---|---|---|
 | Backend suite, SQLite and PostgreSQL 16 | `cd backend && DOW_TEST_POSTGRES_URL=... python -m pytest -q` | 478 passed |
-| Engine suite | `cd 1st_trial && python -m pytest -q tests` | 45 passed |
+| Engine suite | `cd twin_engine && python -m pytest -q tests` | 45 passed |
 | Acceptance test on a clean Docker deployment | `cd backend && python -m tools.acceptance` | 30/30 ([report](acceptance-2026-12-01.md)) |
 | Release benchmark (mock) | `cd backend && python -m benchmark.run_final` | [FINAL.md](../../backend/benchmark/results/final_1.0.0-rc1/FINAL.md) |
 | Lint | `cd backend && ruff check app tools benchmark tests ../sdk/python` | clean |

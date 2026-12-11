@@ -25,7 +25,7 @@ RUN --mount=type=secret,id=ca,required=false \
     if [ -f /run/secrets/ca ]; then export PIP_CERT=/run/secrets/ca; fi; \
     pip install -r backend/requirements.txt
 
-COPY 1st_trial 1st_trial
+COPY twin_engine twin_engine
 COPY backend backend
 COPY sdk sdk
 COPY --from=console /console/dist frontend/dist

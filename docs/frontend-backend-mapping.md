@@ -5,7 +5,7 @@
 > "Not available in this backend version" (own session list, cross-project pages for project-scoped operators) or
 > works around them only with existing endpoints (project list money comes from one `/usage` call per project).
 
-Audited on 2026-12-09 against branch `claude/project-thread-7a47ln` (commit `471ec74`, PR 1). That branch is ahead of `main` (`14d4e2e`) by phases 1 to 4 of the enterprise roadmap, so it is the source of truth here.
+Audited on 2026-12-09 against the enterprise roadmap branch (phases 1 to 4, merged into `main` as PR 1), which was the source of truth at the time.
 
 Every endpoint below was taken from the FastAPI app itself (`app.openapi()` on `backend/app/main.py`) and read in the code (`backend/app/gateway/admin.py`, `router.py`, `health.py`, `metrics.py`). Nothing here is assumed. Where the frontend needs something the backend does not have, it is listed under **Gaps** with the smallest addition that would close it. No backend code was changed in Phase 0.
 
@@ -16,7 +16,7 @@ Every endpoint below was taken from the FastAPI app itself (`app.openapi()` on `
 | Backend | FastAPI, one process: OpenAI-compatible gateway (`/v1`), admin API (`/admin`), health (`/health`), Prometheus (`/metrics`), Security Lab page (`/lab`) | `backend/app/main.py` |
 | Storage | SQLAlchemy Core, Postgres or SQLite, Alembic migrations, money in integer micro-USD | `backend/app/gateway/db.py`, `backend/migrations` |
 | Frontend: Security Lab | One static HTML file, vanilla JS, no build step, 8+ tabs (Gateway Monitor, Attack Lab, Failure Demonstration, Human Approval, Digital Twin, Economic Ledger, Evidence & Audit, Runaway Research Agent, Notifications). Reads only `/admin` endpoints. Bearer token in `sessionStorage`. | `backend/app/gateway/static/lab.html` (63 KB), served at `/lab` with its own CSP |
-| Frontend: legacy | Hackathon dashboard (`/`, `/app`, `/static`), unauthenticated API (`/agents`, `/events`, `/usage`, `/digital-twin`, `/dashboard`, ...). Mounted only with `DOW_ENABLE_LEGACY_API=1`, refused in production. | `1st_trial/`, `backend/app/api/` |
+| Frontend: legacy | Hackathon dashboard (`/`, `/app`, `/static`), unauthenticated API (`/agents`, `/events`, `/usage`, `/digital-twin`, `/dashboard`, ...). Mounted only with `DOW_ENABLE_LEGACY_API=1`, refused in production. | `twin_engine/`, `backend/app/api/` |
 | Frontend framework | **None.** No `package.json`, no Node toolchain anywhere in the repo, Docker image or CI. | — |
 | OpenAPI | `/docs`, `/redoc`, `/openapi.json`, on by default outside production (`DOW_ENABLE_API_DOCS`). Generated reference in `docs/api-reference.md`, checked in CI. | `app/gateway/config.py` |
 | Live transport | **No WebSocket or SSE for the admin API.** SSE exists only as the relay of a streamed chat completion on `/v1/chat/completions`. The Lab polls `/admin/monitor` every 2 s. | `router.py` |
@@ -140,7 +140,7 @@ Enforcement action is stored as `decision` (`ALLOW`, `HOLD` or `BLOCK`), plus `i
 | Prediction accuracy | `/admin/projects/{id}/prediction-accuracy` | GET | V | — | `{completed_runs, sufficient_data, mape_pct, mean_abs_error_usd, median_abs_error_usd, underestimation_rate, range_coverage, actual_over_predicted, runs_with_zero_spend, note, runs[]}` | Ready. It states itself when there are fewer than 20 runs |
 | Held runs | `/admin/projects/{id}/held-runs`, `/admin/held-runs` | GET | V | — | held runs with plans | Ready |
 
-The labels "Economy / Balanced / Quality" in the brief map to the engine's real plan names `Cost Optimized Plan`, `Balanced Plan` and `Quality Optimized Plan` (`1st_trial/engine/planner.py`). The UI uses the real names.
+The labels "Economy / Balanced / Quality" in the brief map to the engine's real plan names `Cost Optimized Plan`, `Balanced Plan` and `Quality Optimized Plan` (`twin_engine/engine/planner.py`). The UI uses the real names.
 
 ### Security Lab (`/security-lab`)
 
@@ -234,7 +234,7 @@ All of these are read-only or follow existing patterns. None of them touches the
 3. **Scoped operators** currently get 404 on Monitor, Approvals, Held runs and the Lab (G10). The UI must not hide this as "no data".
 4. **Lab traffic in totals** (N3): filter by `provider_mode`.
 5. **Docker**: adding a Node build stage makes the image build need npm registry access (the CI proxy and CA pattern already exists for pip). The runtime image does not change apart from static files.
-6. **Digital Twin plan models are fixed in the engine** (`gemini-2.5-flash-lite`, `gemini-2.5-flash`, `gemini-3.1-pro` in `1st_trial/engine/planner.py`). Phase 1 found that `gemini-2.5-flash-lite` returns 404 for new Gemini keys, so a twin plan can name a model the configured provider cannot serve. The UI shows the gateway policy verdict the backend computes. It does not add its own.
+6. **Digital Twin plan models are fixed in the engine** (`gemini-2.5-flash-lite`, `gemini-2.5-flash`, `gemini-3.1-pro` in `twin_engine/engine/planner.py`). Phase 1 found that `gemini-2.5-flash-lite` returns 404 for new Gemini keys, so a twin plan can name a model the configured provider cannot serve. The UI shows the gateway policy verdict the backend computes. It does not add its own.
 7. **`/health/ready` is unauthenticated**, which is intended for load balancers. It reveals the environment name and whether a provider is configured. That was already accepted in the security review, and the console only reads it.
 8. **Unbounded lists**: `/usage` returns every budget row of a project (one per run ever seen). Projects with many runs will make the Budgets page slow. G2 and G3 help, and budget-row paging may be needed later.
 

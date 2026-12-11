@@ -1,5 +1,5 @@
 """Read-only admin endpoints for the AgentVault console (frontend), added after the Phase 0 audit
-(FRONTEND_BACKEND_MAPPING.md, gaps G1 to G5).
+(docs/frontend-backend-mapping.md, gaps G1 to G5).
 
   G1  GET  /admin/projects/{project_id}/keys          a project's API keys (never the hash or the key itself)
   G2  GET  /admin/spend                               request volume, decisions and money per time bucket

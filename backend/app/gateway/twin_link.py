@@ -1,4 +1,4 @@
-"""Connects the Digital Twin (1st_trial engine) to real gateway runs, and measures how wrong it is.
+"""Connects the Digital Twin (twin_engine engine) to real gateway runs, and measures how wrong it is.
 
 1. Before a run starts, the client registers it (POST /v1/dow/runs) with a task description. The twin
    predicts the run's LLM cost (the same planner the dashboard uses). The prediction is stored.

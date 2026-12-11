@@ -33,7 +33,7 @@ All notable changes to Denial of Wallet. Versions follow semantic versioning; th
 
 ### Console API (frontend groundwork)
 - Read-only admin endpoints for the AgentVault console, from the Phase 0 audit
-  ([FRONTEND_BACKEND_MAPPING.md](FRONTEND_BACKEND_MAPPING.md)): `GET /admin/projects/{id}/keys` (key metadata, never
+  ([docs/frontend-backend-mapping.md](docs/frontend-backend-mapping.md)): `GET /admin/projects/{id}/keys` (key metadata, never
   the hash), `GET /admin/spend` (volume, ladder actions, reserved and settled money per time bucket, from the request
   log), `GET /admin/audit` (admin; whole log with filters and paging), and `POST /admin/projects/{id}/twin/preview`
   (the Digital Twin's plans for a task; stores nothing).
@@ -142,4 +142,4 @@ is from the built-in mock provider (`MOCK_PROVIDER`); nothing has been validated
 ## 0.4.0 (Phase 4)
 
 Run hierarchy and parent roll-up, operator accounts and roles, evidence packages, the first Security Lab, Digital
-Twin linkage to run budgets. See `GATEWAY.md` history and `backend/benchmark/results/phase4`.
+Twin linkage to run budgets. See the docs/ history and `backend/benchmark/results/phase4`.

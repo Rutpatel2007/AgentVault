@@ -8,7 +8,7 @@
 > scope. Still open: no capability is **L**, and the native Gemini API remains out of scope.
 
 Baseline inspected: the Phase 4 tree (gateway `backend/app/gateway`, 10 Alembic migrations, SDK `sdk/python`,
-Security Lab `/lab`, benchmarks `backend/benchmark`, reports `GATEWAY.md` and `backend/benchmark/results/*`).
+Security Lab `/lab`, benchmarks `backend/benchmark`, reports in `docs/` and `backend/benchmark/results/*`).
 Baseline test run: **358 backend tests pass on SQLite and PostgreSQL 16, 45 engine tests pass** (2m40s).
 
 Reports were treated as claims. A capability is "tested" only if a test asserts the *effect* (for example
@@ -83,7 +83,7 @@ the historical reports is MOCK_PROVIDER.
 | SDK: scopes, typed error, approval wait, run summary | T | |
 | SDK: streaming helper, error subclasses, usage inspection, no swallowed errors | **P** | `run()` swallows `complete_run` errors; one error class |
 | Examples | P | 4 of the 9 requested (no streaming, budget exhaustion, runaway, approval, twin, parent-child stand-alone) |
-| Developer docs | P | one 35 KB `GATEWAY.md`; README is the hackathon pitch |
+| Developer docs | P | one 35 KB gateway document (since split into `docs/`); README was the hackathon pitch |
 | Security Lab: monitor, attacks, ledger, twin, evidence+approvals | T | `test_phase4_lab.py`, browser-checked in Phase 4.7 |
 | Lab: separate Failure, Approval, Runaway views | P | reachable only as scenario cards |
 | Live validation harness (`tools.live_validation`) | P | no confirmation prompt, no test plan display, no model check, no provider-error/timeout scenario, no evidence package, no worst-case ceiling pre-check (unbounded reasoning can exceed the ceiling) |

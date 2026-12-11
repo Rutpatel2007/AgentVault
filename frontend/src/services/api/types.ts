@@ -1,4 +1,4 @@
-// Response shapes of the admin API, written from the backend code (see FRONTEND_BACKEND_MAPPING.md).
+// Response shapes of the admin API, written from the backend code (see docs/frontend-backend-mapping.md).
 // Only fields the console reads are typed; the backend may return more.
 
 export type Role = "viewer" | "operator" | "admin" | "mfa_setup";

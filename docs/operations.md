@@ -137,7 +137,7 @@ application knows whether that is acceptable. Applications should:
 
 ## Price changes
 
-Prices live in `1st_trial/providers/pricing.py`. A dated change is an entry in that model's `price_changes`, applied
+Prices live in `twin_engine/providers/pricing.py`. A dated change is an entry in that model's `price_changes`, applied
 from 00:00 UTC on its `from` date. Requests are priced at the price in force when they are made.
 
 When a provider announces a price change:

@@ -42,7 +42,7 @@ jobs:
         run: python -m tools.gen_api_docs --check
 
   engine:
-    name: Engine tests (1st_trial)
+    name: Engine tests (twin_engine)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -50,7 +50,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
-      - working-directory: 1st_trial
+      - working-directory: twin_engine
         run: python -m pytest -q tests
 
   backend:

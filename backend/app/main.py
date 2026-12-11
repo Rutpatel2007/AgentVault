@@ -2,7 +2,7 @@
 (/lab), the AgentVault console (/dashboard and the other console routes, see app/console.py) and health endpoints,
 in one process.
 
-The legacy hackathon dashboard API (/agents, /events, /usage, /digital-twin, /dashboard and the 1st_trial pages)
+The legacy hackathon dashboard API (/agents, /events, /usage, /digital-twin, /dashboard and the twin_engine pages)
 is NOT mounted unless DOW_ENABLE_LEGACY_API=1 (refused in production): it is unauthenticated, and one of its
 routes called Gemini directly with the server's key, outside the economic firewall."""
 from pathlib import Path
@@ -16,7 +16,7 @@ from app.gateway.config import get_settings
 from app.gateway.lifecycle import gateway_lifespan
 from app import http_security
 
-TRIAL_DIR = Path(__file__).resolve().parents[2] / "1st_trial"
+TRIAL_DIR = Path(__file__).resolve().parents[2] / "twin_engine"
 STATIC_DIR = TRIAL_DIR / "static"
 LAB_PAGE = Path(__file__).resolve().parent / "gateway" / "static" / "lab.html"
 LAB_CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "

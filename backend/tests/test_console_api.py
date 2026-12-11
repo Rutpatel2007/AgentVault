@@ -1,4 +1,4 @@
-"""Read-only admin endpoints added for the console (FRONTEND_BACKEND_MAPPING.md, G1 to G5)."""
+"""Read-only admin endpoints added for the console (docs/frontend-backend-mapping.md, G1 to G5)."""
 from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient

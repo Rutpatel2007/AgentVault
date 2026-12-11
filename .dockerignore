@@ -12,8 +12,8 @@
 .github
 uploads
 docs
-1st_trial/legacy_generators
-1st_trial/tests
+twin_engine/legacy_generators
+twin_engine/tests
 backend/tests
 backend/benchmark/results
 backend/tools/live_results
@@ -21,6 +21,6 @@ backend/tools/live_results_mock
 backend/test_gemini.py
 release
 *.png
-!1st_trial/wallet.png
+!twin_engine/wallet.png
 frontend/node_modules
 frontend/dist

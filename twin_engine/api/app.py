@@ -28,7 +28,7 @@ def read_root():
         return FileResponse(index_path)
     return {
         "status": "online",
-        "subsystem": "Digital Twin Engine (1st_trial)",
+        "subsystem": "Digital Twin Engine (twin_engine)",
         "scope": "Simulation Only - Zero Real Provider Calls",
         "version": "1.0.0"
     }

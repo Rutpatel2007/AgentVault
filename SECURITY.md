@@ -19,7 +19,7 @@ you ask us not to.
 ## Scope
 
 In scope: the gateway (`backend/app/gateway`), its admin API and Security Lab console, the Python SDK, the Docker
-image and the documented deployment. Out of scope: the `1st_trial` prototype UI, denial of service by volume against a
+image and the documented deployment. Out of scope: the `twin_engine` prototype UI, denial of service by volume against a
 deployment you do not own, and findings that need an already-compromised host or database administrator.
 
 The design, trust boundaries and known limits are in [docs/threat-model.md](docs/threat-model.md) and

@@ -25,7 +25,7 @@ What this release does not do, or does only partly. Read this before relying on 
 - Parameters, tools and content whose cost the gateway cannot bound (search grounding, audio, files, context caching,
   predicted outputs, service tiers) are refused, not forwarded.
 - Tool costs incurred outside the LLM call (search APIs, TTS, your own services) are not seen.
-- Prices come from a hand-maintained table (`1st_trial` `ProviderPricingConfig.LLM_PRICING`, overridable with
+- Prices come from a hand-maintained table (`twin_engine` `ProviderPricingConfig.LLM_PRICING`, overridable with
   `DOW_PRICING_FILE`); a provider price change needs a release or a pricing file, unless it was announced and
   entered as a dated `price_changes` entry. Unknown models are refused.
 

@@ -2,7 +2,7 @@
 
 The operator web app for the gateway's admin API. React + TypeScript + Vite + Tailwind, served by the gateway itself
 (same origin) at `/dashboard`, `/monitor`, `/projects` and the other console routes. Every value on screen comes from
-the admin API; see [FRONTEND_BACKEND_MAPPING.md](../FRONTEND_BACKEND_MAPPING.md) for which endpoint backs what.
+the admin API; see [docs/frontend-backend-mapping.md](../docs/frontend-backend-mapping.md) for which endpoint backs what.
 
 ## Develop
 
