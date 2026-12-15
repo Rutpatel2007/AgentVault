@@ -116,7 +116,7 @@ requests in the console, see the [live demo](docs/live-demo.md).
 | Getting started | [Quickstart](docs/quickstart.md), [Installation](docs/installation.md), [Configuration](docs/configuration.md) |
 | Concepts | [Architecture](docs/architecture.md), [Budget policies](docs/budget-policies.md), [Interventions](docs/interventions.md), [Digital Twin](docs/digital-twin.md), [Ledger](docs/ledger.md) |
 | Using it | [Python SDK](docs/sdk.md), [Approvals](docs/approvals.md), [Multi-agent runs](docs/multi-agent.md), [API reference](docs/api-reference.md) |
-| Operating it | [Production](docs/production.md), [Operations](docs/operations.md), [Deployment](docs/deployment.md), [Troubleshooting](docs/troubleshooting.md) |
+| Operating it | [Cloud deploy (free)](docs/cloud-deploy.md), [Production](docs/production.md), [Operations](docs/operations.md), [Deployment](docs/deployment.md), [Troubleshooting](docs/troubleshooting.md) |
 | Security | [Security model](docs/security.md), [Threat model](docs/threat-model.md), [Security Lab](docs/security-lab.md), [Reporting vulnerabilities](SECURITY.md) |
 | Evaluating it | [For teams and companies](docs/enterprise.md) |
 

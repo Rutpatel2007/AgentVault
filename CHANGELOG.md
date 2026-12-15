@@ -5,6 +5,18 @@ All notable changes to Denial of Wallet. Versions follow semantic versioning; th
 
 ## Unreleased
 
+### Cloud deployment
+- `render.yaml` Blueprint and [docs/cloud-deploy.md](docs/cloud-deploy.md): the same image as a Render web service
+  with HTTPS on `*.onrender.com`, PostgreSQL on Neon, migrations at startup, generated first-admin password and audit
+  key. Free plans for trials; `starter` for always-on.
+- `backend/tools/check_deployment.py`: read-only outside check of a deployment (TLS, readiness, security headers,
+  private endpoints, console and Security Lab). Standard library only.
+- Security: behind a proxy (`DOW_TRUST_PROXY_HEADERS=1`) the login rate limit now takes the client address from the
+  right of `X-Forwarded-For` (`DOW_TRUSTED_PROXY_HOPS`, default 1). It used to take the leftmost entry, which the
+  client controls behind proxies that append to the header, so a client could get a fresh rate-limit bucket for
+  every attempt.
+- `DOW_PUBLIC_URL` falls back to `RENDER_EXTERNAL_URL`, and the commit recorded in evidence to `RENDER_GIT_COMMIT`.
+
 ### AgentVault console (Phases 2 to 6 of the frontend)
 - Every console page is now built on the real admin API (no sample data): Overview (settled spend, requests,
   refusals and active agents with a previous-period comparison, spend and requests-by-outcome charts with table views,
