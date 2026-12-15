@@ -1,6 +1,7 @@
 # Deployment
 
-Reference for running the gateway in production. For a step-by-step setup on one server (HTTPS, backups,
+Reference for running the gateway in production. For a free public deployment on Render and Neon, see
+[cloud deploy](cloud-deploy.md). For a step-by-step setup on one server (HTTPS, backups,
 monitoring), start with [production](production.md); for alerts and day-to-day operation, see
 [operations](operations.md).
 

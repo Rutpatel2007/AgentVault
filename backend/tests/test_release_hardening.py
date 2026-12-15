@@ -12,7 +12,8 @@ from tests.test_gateway import gw  # noqa: F401
 
 def fresh_app(monkeypatch, **env):
     for k in ("DOW_ENABLE_LEGACY_API", "DOW_ENV", "DOW_LOGIN_RATE_PER_MIN", "DATABASE_URL", "DOW_ADMIN_TOKEN",
-              "DOW_ALLOWED_ORIGINS", "DOW_ENABLE_API_DOCS", "DOW_CONSOLE_DIR"):
+              "DOW_ALLOWED_ORIGINS", "DOW_ENABLE_API_DOCS", "DOW_CONSOLE_DIR", "DOW_TRUST_PROXY_HEADERS",
+              "DOW_TRUSTED_PROXY_HOPS"):
         monkeypatch.delenv(k, raising=False)
     for k, v in env.items():
         monkeypatch.setenv(k, v)
@@ -120,6 +121,35 @@ def test_admin_body_limit_and_login_rate_limit(monkeypatch, gw):
     codes = [c.post("/admin/login", json={"username": "nobody", "password": "x" * 12}).status_code for _ in range(5)]
     assert codes[:3] == [401, 401, 401] and codes[3:] == [429, 429]
     login_limiter.reset()
+
+
+def test_client_address_is_taken_from_the_right_of_x_forwarded_for():
+    from app.http_security import client_from_forwarded_for as cf
+    assert cf("203.0.113.7", 1) == "203.0.113.7"
+    assert cf("1.1.1.1, 203.0.113.7", 1) == "203.0.113.7"          # the client prepended a fake address
+    assert cf("1.1.1.1, 203.0.113.7, 10.0.0.2", 2) == "203.0.113.7"  # two proxies append
+    assert cf("203.0.113.7", 3) == "203.0.113.7" and cf(" , ", 1) == "unknown"
+
+
+def test_spoofed_x_forwarded_for_does_not_bypass_the_login_rate_limit(monkeypatch, gw):
+    from app.http_security import login_limiter
+    login_limiter.reset()
+    c = TestClient(fresh_app(monkeypatch, DOW_LOGIN_RATE_PER_MIN="3", DOW_TRUST_PROXY_HEADERS="1"))
+    codes = [c.post("/admin/login", json={"username": f"nobody{i}", "password": "x" * 12},
+                    headers={"X-Forwarded-For": f"198.51.100.{i}, 203.0.113.7"}).status_code for i in range(5)]
+    assert codes[:3] == [401, 401, 401] and codes[3:] == [429, 429]
+    other = c.post("/admin/login", json={"username": "nobody", "password": "x" * 12},
+                   headers={"X-Forwarded-For": "198.51.100.1, 203.0.113.8"})
+    assert other.status_code == 401  # a different real client has its own budget
+    login_limiter.reset()
+
+
+def test_trusted_proxy_hops_must_be_positive(monkeypatch):
+    monkeypatch.setenv("DOW_TRUSTED_PROXY_HOPS", "0")
+    config.reset_settings()
+    assert any("DOW_TRUSTED_PROXY_HOPS" in e for e in config.get_settings().errors)
+    monkeypatch.delenv("DOW_TRUSTED_PROXY_HOPS")
+    config.reset_settings()
 
 
 def test_unhandled_errors_are_opaque(monkeypatch, gw):
