@@ -1,0 +1,73 @@
+# Render Blueprint: AgentVault (gateway, admin API, console and Security Lab) as one Docker web service with HTTPS
+# on https://<name>.onrender.com. The database is an external PostgreSQL (Neon's free plan by default: Render's own
+# free Postgres is deleted 30 days after creation). Step-by-step guide: docs/cloud-deploy.md.
+#
+# Render > New > Blueprint > pick this repository. It asks for the values marked `sync: false` once, at creation.
+services:
+  - type: web
+    name: agentvault
+    runtime: docker
+    # free: 512 MB, 0.1 CPU, sleeps after 15 idle minutes (about a minute to wake). Change to starter for always-on.
+    plan: free
+    # Put the database in the same area (Neon: AWS US West 2, Oregon).
+    region: oregon
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Ready only when the database answers, the schema is current and the reconciler runs.
+    healthCheckPath: /health/ready
+    autoDeployTrigger: commit
+    buildFilter:
+      ignoredPaths:
+        - "docs/**"
+        - "**/*.md"
+    envVars:
+      # --- Platform ---------------------------------------------------------------------------------------------
+      - key: PORT                       # the image listens on 8000
+        value: "8000"
+      - key: DOW_ENV
+        value: production
+      # One instance, no pre-deploy step on the free plan: migrate at startup. With several instances, run
+      # `python -m app.gateway.cli migrate` as a pre-deploy command instead and set this to 0.
+      - key: DOW_AUTO_MIGRATE
+        value: "1"
+      - key: DOW_LOG_FORMAT
+        value: json
+      # Render's proxy appends the client address to X-Forwarded-For; it is used for the login rate limit only.
+      - key: DOW_TRUST_PROXY_HEADERS
+        value: "1"
+      - key: DOW_TRUSTED_PROXY_HOPS
+        value: "1"
+
+      # --- Database (required) ----------------------------------------------------------------------------------
+      # Neon: the DIRECT connection string (host without -pooler), e.g.
+      # postgresql://neondb_owner:PASSWORD@ep-xxxx.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+      - key: DATABASE_URL
+        sync: false
+      # Few connections: one small instance, and free Postgres plans limit connections.
+      - key: DOW_DB_POOL_SIZE
+        value: "3"
+      - key: DOW_DB_MAX_OVERFLOW
+        value: "2"
+
+      # --- First admin and audit key ----------------------------------------------------------------------------
+      # Created at the first start only if no operator exists. Read the generated password under Environment,
+      # sign in, set up the authenticator app, then DELETE DOW_BOOTSTRAP_ADMIN_PASSWORD here.
+      - key: DOW_BOOTSTRAP_ADMIN_USERNAME
+        value: admin
+      - key: DOW_BOOTSTRAP_ADMIN_PASSWORD
+        generateValue: true
+      # Keys the tamper-evident audit chain. Generated once; never change it (old entries would stop verifying).
+      - key: DOW_AUDIT_HMAC_KEY
+        generateValue: true
+      - key: DOW_REQUIRE_MFA
+        value: "1"
+
+      # --- Provider (optional) ----------------------------------------------------------------------------------
+      # Leave empty to run mock-mode projects only (no provider, no spend). Add a key later under Environment.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: DOW_UPSTREAM_TIMEOUT_S
+        value: "60"

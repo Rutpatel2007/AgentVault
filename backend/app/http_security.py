@@ -121,6 +121,16 @@ API_CSP = "default-src 'none'; frame-ancestors 'none'"
 GATEWAY_PREFIXES = ("/v1/",)
 
 
+def client_from_forwarded_for(value: str, hops: int) -> str:
+    """Each trusted proxy appends the address it received the request from, so the client is `hops` entries from
+    the right. Entries further left were sent by the client itself and can be anything (a spoofed address would
+    otherwise give every login attempt a fresh rate-limit bucket)."""
+    entries = [e.strip() for e in value.split(",") if e.strip()]
+    if not entries:
+        return "unknown"
+    return entries[-hops] if len(entries) >= hops else entries[0]
+
+
 class SecurityMiddleware:
     """Pure ASGI middleware (not BaseHTTPMiddleware) so streamed gateway responses and client-disconnect
     detection pass through untouched."""
@@ -132,7 +142,7 @@ class SecurityMiddleware:
     def _client(self, scope) -> str:
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers") or []}
         if self.s.trust_proxy_headers and headers.get("x-forwarded-for"):
-            return headers["x-forwarded-for"].split(",")[0].strip()
+            return client_from_forwarded_for(headers["x-forwarded-for"], self.s.trusted_proxy_hops)
         client = scope.get("client")
         return client[0] if client else "unknown"
 
