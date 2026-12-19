@@ -36,6 +36,7 @@ Checks (errors in every environment unless marked):
 | `DOW_ALLOWED_ORIGINS` | empty (same origin only) | CORS origins for a separate browser front end |
 | `DOW_ENABLE_API_DOCS` | on in development | Serve `/docs` and `/openapi.json` |
 | `DOW_TRUST_PROXY_HEADERS` | `0` | Use `X-Forwarded-For` for the login rate limit (only behind a proxy you control) |
+| `DOW_TRUSTED_PROXY_HOPS` | `1` | Proxies that append to `X-Forwarded-For`; the client address is taken that many entries from the right, so a client cannot choose it |
 | `DOW_HSTS` | on in production | `Strict-Transport-Security` header |
 | `DATABASE_URL` | `sqlite:///./dow_gateway.db` | PostgreSQL in production |
 | `DOW_AUTO_MIGRATE` | `1` (`0` in the image) | Migrate on startup; use the separate migrate step with several replicas |
@@ -60,7 +61,7 @@ Checks (errors in every environment unless marked):
 | `DOW_RECONCILE_INTERVAL_S` | `60` | Reconciler period |
 | `DOW_MAX_BODY_BYTES` | `8000000` | Largest `/v1` request body (413 above it) |
 | `DOW_ADMIN_MAX_BODY_BYTES` | `1000000` | Largest admin request body |
-| `DOW_PUBLIC_URL` | unset | Public base URL, used for console links in [notifications](notifications.md) |
+| `DOW_PUBLIC_URL` | unset (Render: `RENDER_EXTERNAL_URL`) | Public base URL, used for console links in [notifications](notifications.md) |
 | `DOW_NOTIFY_INTERVAL_S` / `DOW_NOTIFY_DEDUPE_S` | `5` / `900` | Notification dispatcher period and repeat-collapsing window |
 | `DOW_NOTIFY_ALLOW_PRIVATE_NETWORKS` | `0` | Allow notification channels on private, loopback or link-local addresses |
 | `DOW_METRICS_TOKEN` (or `_FILE`) | unset | Bearer token for `GET /metrics` (Prometheus); unset means `/metrics` is 404 |

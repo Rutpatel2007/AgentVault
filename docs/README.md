@@ -28,6 +28,7 @@ reaches the provider. Version 1.0.0-rc1.
 | Operating it | |
 |---|---|
 | [Evaluating it](enterprise.md) | For platform, security and finance teams: pilot plan, security questionnaire answers, what is missing |
+| [Cloud deploy](cloud-deploy.md) | Free public deployment on Render + Neon: HTTPS, Postgres, first sign-in, demo accounts |
 | [Production](production.md) | From an empty server to a live gateway: HTTPS, backups, monitoring, checklist |
 | [Operations](operations.md) | Metrics, alerts and their runbook, fail-closed behaviour, retries, prices, capacity |
 | [Deployment](deployment.md) | Production settings, backups, restore and migration rollback |

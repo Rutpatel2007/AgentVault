@@ -43,9 +43,11 @@ INSTANCE_ID = f"gwi_{uuid.uuid4().hex[:16]}"  # this gateway process
 
 
 def _git_commit() -> str:
-    env = os.getenv("DOW_GIT_COMMIT")
-    if env:
-        return env[:64]
+    # The image bakes DOW_GIT_COMMIT=unknown unless built with --build-arg; Render sets RENDER_GIT_COMMIT at runtime.
+    for name in ("DOW_GIT_COMMIT", "RENDER_GIT_COMMIT"):
+        env = os.getenv(name)
+        if env and env != "unknown":
+            return env[:64]
     try:
         out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(__file__).resolve().parent, capture_output=True,
                              text=True, timeout=2)

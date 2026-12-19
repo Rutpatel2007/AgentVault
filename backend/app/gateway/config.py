@@ -90,6 +90,9 @@ class GatewaySettings:
     admin_max_body_bytes: int = 1_000_000
     hsts: bool = False
     trust_proxy_headers: bool = False
+    # How many proxies in front of the gateway append to X-Forwarded-For. The client address is taken that many
+    # entries from the right, never from the left (the leftmost entries are whatever the client sent).
+    trusted_proxy_hops: int = 1
     bootstrap_admin_username: Optional[str] = None
     bootstrap_admin_password: Optional[str] = None
     gemini_model: str = "gemini-2.5-flash-lite"
@@ -216,10 +219,12 @@ def _load() -> GatewaySettings:
         admin_max_body_bytes=_raw_int("DOW_ADMIN_MAX_BODY_BYTES", 1_000_000, errors, 1024),
         hsts=_flag("DOW_HSTS", prod),
         trust_proxy_headers=_flag("DOW_TRUST_PROXY_HEADERS", False),
+        trusted_proxy_hops=_raw_int("DOW_TRUSTED_PROXY_HOPS", 1, errors, 1),
         bootstrap_admin_username=bu,
         bootstrap_admin_password=bp,
         gemini_model=os.getenv("GEMINI_MODEL") or "gemini-2.5-flash-lite",
-        public_url=(os.getenv("DOW_PUBLIC_URL") or "").rstrip("/") or None,
+        # Render sets RENDER_EXTERNAL_URL (https://<service>.onrender.com) on every web service.
+        public_url=(os.getenv("DOW_PUBLIC_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").rstrip("/") or None,
         notify_interval_s=_raw_int("DOW_NOTIFY_INTERVAL_S", 5, errors, 1),
         notify_dedupe_s=_raw_int("DOW_NOTIFY_DEDUPE_S", 900, errors, 1),
         notify_allow_private_networks=_flag("DOW_NOTIFY_ALLOW_PRIVATE_NETWORKS", False),
