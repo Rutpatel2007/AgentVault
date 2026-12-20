@@ -11,6 +11,8 @@ os.environ["SUPABASE_URL"] = ""
 os.environ["SUPABASE_PUBLISHABLE_KEY"] = ""
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["DOW_UPSTREAM_API_KEY"] = ""
+# Extra providers (DOW_PROVIDERS) are off unless a test turns them on.
+os.environ["DOW_PROVIDERS"] = ""
 # The legacy hackathon API is off by default (Stage B); its own tests need it mounted.
 os.environ["DOW_ENABLE_LEGACY_API"] = "1"
 os.environ.setdefault("DOW_ENV", "test")

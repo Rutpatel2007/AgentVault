@@ -8,7 +8,8 @@ from app.gateway.config import EXECUTION_MODES, get_settings
 
 class Upstream:
     def __init__(self, base_url: str, api_key: Optional[str], timeout_s: float = 120,
-                 transport: Optional[httpx.AsyncBaseTransport] = None, mode: Optional[str] = None):
+                 transport: Optional[httpx.AsyncBaseTransport] = None, mode: Optional[str] = None,
+                 provider: Optional[str] = None, output_cap_param: Optional[str] = None):
         """`mode` is the provenance label recorded on each request (live | mock | unverified). An
         injected transport is an in-process stand-in (tests, benchmarks), so it defaults to "mock"."""
         self.base_url = base_url.rstrip("/")
@@ -16,6 +17,8 @@ class Upstream:
         if self.mode not in EXECUTION_MODES:
             raise ValueError(f"mode must be one of {EXECUTION_MODES}")
         self.api_key = api_key
+        self.provider = provider  # preset id (providers.py), None for the single default upstream
+        self.output_cap_param = output_cap_param  # e.g. "max_completion_tokens" for OpenAI
         self.client = httpx.AsyncClient(
             timeout=httpx.Timeout(timeout_s, connect=10.0), transport=transport,
         )
@@ -52,6 +55,37 @@ def get_upstream() -> Upstream:
 def set_upstream(upstream: Optional[Upstream]) -> None:
     global _upstream
     _upstream = upstream
+
+
+_provider_upstreams: Dict[str, Upstream] = {}
+
+
+def get_provider_upstream(pid: str) -> Upstream:
+    """The upstream client of one enabled provider preset (DOW_PROVIDERS), created on first use."""
+    up = _provider_upstreams.get(pid)
+    if up is None:
+        from app.gateway import providers
+        from app.gateway.config import execution_mode_for
+        p = providers.PRESETS[pid]
+        base = providers.base_url_for(p)
+        mode = execution_mode_for(base) if p.billing else "unverified"
+        up = Upstream(base, providers.key_for(p), get_settings().upstream_timeout_s, mode=mode, provider=pid,
+                      output_cap_param=p.output_cap_param)
+        _provider_upstreams[pid] = up
+    return up
+
+
+def set_provider_upstream(pid: str, upstream: Optional[Upstream]) -> None:
+    """Replaces (or with None, forgets) one provider's upstream client (tests)."""
+    if upstream is None:
+        _provider_upstreams.pop(pid, None)
+    else:
+        _provider_upstreams[pid] = upstream
+
+
+async def aclose_all() -> None:
+    for up in [get_upstream(), *_provider_upstreams.values()]:
+        await up.aclose()
 
 
 # ---------------------------------------------------------------- Security Lab mock upstream (Phase 4.7)
@@ -98,5 +132,11 @@ def get_lab_upstream() -> Upstream:
     return _lab_upstream
 
 
-def upstream_for(project: Dict[str, Any]) -> Upstream:
-    return get_lab_upstream() if project.get("provider_mode") == "mock" else get_upstream()
+def upstream_for(project: Dict[str, Any], model: Optional[str] = None) -> Upstream:
+    """Mock-mode projects always get the in-process mock provider. Otherwise the provider that serves the model
+    (DOW_PROVIDERS), or the single default upstream."""
+    if project.get("provider_mode") == "mock":
+        return get_lab_upstream()
+    from app.gateway import providers
+    pid = providers.routed_provider(model) if isinstance(model, str) else None
+    return get_provider_upstream(pid) if pid else get_upstream()

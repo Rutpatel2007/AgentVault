@@ -53,6 +53,9 @@ def check_ready() -> dict:
     else:
         checks["reconciler"] = "ok" if time.time() - last < grace else "stalled"
     checks["provider"] = "configured" if s.upstream_api_key else "not configured (mock-mode projects only)"
+    from app.gateway import providers
+    for p in providers.describe():
+        checks[f"provider:{p['id']}"] = "configured" if p["key"] == "configured" else "no key"
     ok = checks["database"] == "ok" and checks["schema"] == "ok" and checks["reconciler"] in ("ok", "starting")
     return {"ok": ok, "checks": checks, "environment": s.environment, "execution_mode": s.execution_mode}
 
